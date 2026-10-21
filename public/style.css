@@ -3095,3 +3095,58 @@ html:not(.js) h2::after {
 @media (max-width: 640px) {
   .legal { padding: 2rem 2rem 3rem; }
 }
+
+/* Fallback fullscreen.
+   Used when the browser refuses the Fullscreen API -- an iPhone, which only
+   ever fullscreens a <video> and cannot be given one inside a cross-origin
+   iframe, or any context where the request is denied. Asks the browser for
+   nothing, so it works where the real thing does not. */
+.player-frame.is-pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  /* dvh rather than vh: on a phone the URL bar collapses as you scroll, and vh
+     keeps measuring the taller viewport, which leaves the player cropped. */
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  /* Above every fixed overlay on the page. At 200 the League tab, the
+     now-playing card and the scroll bar all drew on top of the video, because
+     each of those sits at 500 or more. */
+  z-index: 9000;
+}
+
+/* The controls ride along, so the way out is where the way in was. Nudged
+   clear of a notch or a rounded corner. */
+.player-frame.is-pseudo-fullscreen .player-controls {
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+}
+
+/* The double-click zone stops short of the bottom so the embed's own controls
+   stay reachable; filling a phone screen that band matters more, not less. */
+.player-frame.is-pseudo-fullscreen .player-dblzone--main {
+  bottom: 72px;
+}
+
+/* Real fullscreen hides the rest of the page by definition. The fallback has
+   to do it by hand, and these are fixed overlays anchored to the viewport
+   rather than to the player, so clipping cannot reach them. */
+body.has-pseudo-fullscreen .floating-stack,
+body.has-pseudo-fullscreen .league-widget,
+body.has-pseudo-fullscreen .scroll-progress,
+/* The header too, and not only for tidiness: `main` is positioned with its own
+   z-index, so it opens a stacking context and the player's z-index is capped
+   inside it. No value raises it above a header that sits outside. */
+body.has-pseudo-fullscreen .site-header,
+/* The skip link sits 4px into the viewport at rest and is also outside `main`,
+   so it drew a sliver over the top of the video. There is nothing to skip to
+   while the player is the whole screen. */
+body.has-pseudo-fullscreen .skip-link {
+  display: none;
+}

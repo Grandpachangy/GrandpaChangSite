@@ -261,25 +261,49 @@ function exitFullscreen() {
   if (document.webkitExitFullscreen) return Promise.resolve(document.webkitExitFullscreen());
 }
 
-const canFullscreen = Boolean(playerFrame.requestFullscreen || playerFrame.webkitRequestFullscreen);
-if (!canFullscreen) fullscreenToggle.classList.add("is-hidden");
+// iPhone Safari has no element fullscreen at all -- only a <video> can go
+// fullscreen there, through webkitEnterFullscreen, and the video in question
+// belongs to a cross-origin iframe we cannot reach into. The button used to be
+// hidden outright in that case, so on a phone there was simply no way to
+// fill the screen. It now falls back to sizing the player to the viewport
+// ourselves, which is not the real thing but is the thing people wanted.
+const PSEUDO_FULLSCREEN = "is-pseudo-fullscreen";
+
+function pseudoFullscreenOn() {
+  return playerFrame.classList.contains(PSEUDO_FULLSCREEN);
+}
+
+function enterPseudoFullscreen() {
+  playerFrame.classList.add(PSEUDO_FULLSCREEN);
+  // Marks the page as well as the player, because the fixed overlays that have
+  // to get out of the way -- the League tab, the now-playing card, the scroll
+  // bar -- are nowhere near the player in the document and each sits above it
+  // in the stacking order. Real fullscreen hides everything else by definition;
+  // this has to be told.
+  document.body.classList.add("has-pseudo-fullscreen");
+  // Stops the page scrolling behind a player that now covers it.
+  document.body.style.overflow = "hidden";
+  syncFullscreenButton();
+}
+
+function exitPseudoFullscreen() {
+  playerFrame.classList.remove(PSEUDO_FULLSCREEN);
+  document.body.classList.remove("has-pseudo-fullscreen");
+  document.body.style.overflow = "";
+  syncFullscreenButton();
+}
+
+// Either kind counts: the button, the double-click zone and Escape all have to
+// agree about whether the player is currently filling the screen.
+function fullscreenActive() {
+  return Boolean(currentFullscreenEl()) || pseudoFullscreenOn();
+}
 
 function syncFullscreenButton() {
-  const on = Boolean(currentFullscreenEl());
+  const on = fullscreenActive();
   fullscreenToggle.classList.toggle("is-active", on);
   fullscreenToggle.title = on ? "Exit fullscreen" : "Fullscreen";
   fullscreenToggle.setAttribute("aria-label", fullscreenToggle.title);
-}
-
-const playerNote = document.getElementById("player-note");
-let playerNoteTimer = null;
-
-function showPlayerNote(msg) {
-  if (!playerNote) return;
-  playerNote.textContent = msg;
-  playerNote.classList.remove("is-hidden");
-  clearTimeout(playerNoteTimer);
-  playerNoteTimer = setTimeout(() => playerNote.classList.add("is-hidden"), 9000);
 }
 
 // Browsers differ on which element they'll accept, so try the frame we own
@@ -301,20 +325,33 @@ async function enterFullscreen() {
     }
   }
 
-  console.error("Fullscreen failed:", failures);
-  showPlayerNote("Fullscreen blocked — " + failures.join(" | "));
-  return false;
+  // Every real failure ends up here, and they are not worth telling apart: an
+  // iPhone with no element fullscreen, an Android refusing the request, a
+  // permissions policy, an embedded context. Reported as "blocked" it left
+  // people on a phone with no way to fill the screen at all. Sizing the player
+  // to the viewport ourselves works in all of those cases, because it asks the
+  // browser for nothing.
+  console.info("Native fullscreen unavailable, using the fallback:", failures);
+  enterPseudoFullscreen();
+  return true;
 }
 
 function toggleFullscreen() {
-  if (currentFullscreenEl()) {
-    exitFullscreen();
+  if (fullscreenActive()) {
+    if (currentFullscreenEl()) exitFullscreen();
+    else exitPseudoFullscreen();
     return;
   }
   // Fullscreen always goes from the docked frame, never the floating one.
   if (isPoppedOut) setPoppedOut(false);
   enterFullscreen();
 }
+
+// Escape leaves the fallback, as it would leave the real thing. The browser
+// handles that itself for native fullscreen; nothing does for ours.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && pseudoFullscreenOn()) exitPseudoFullscreen();
+});
 
 fullscreenToggle.addEventListener("click", toggleFullscreen);
 
