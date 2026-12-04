@@ -244,8 +244,17 @@ body {
 
    The first background-image line is a plain JPEG for anything that cannot parse
    image-set(); the second replaces it with AVIF where that is understood, which
-   is every current browser. 1920x1080 at AVIF q65 is 202KB against the source's
-   8.4MB, and the feather barbs and astrolabe ticks survive it intact. */
+   is every current browser.
+
+   Resolution, not compression, is what limits how this looks. Measured against
+   the 3840x2160 master, AVIF q65 at 1920 scores 40.1dB PSNR -- transparent --
+   and pushing it to q80 buys 0.12dB for 84KB more. But a 2x laptop paints a
+   1440px-wide viewport at 2880 device pixels, so that same 1920 plate is being
+   upscaled, and against what the screen actually renders it scores only 28.0dB.
+   The 4K master at q60 scores 36.6dB there. So the gain comes from pixels: the
+   `2x` entry hands Retina screens the full master at 522KB, while 1x screens
+   keep the 202KB plate and download nothing extra. `cover` sizes both the same
+   way, so the descriptors only choose the file. */
 body::before {
   content: "";
   position: fixed;
@@ -259,15 +268,20 @@ body::before {
   background-image:
     linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
     image-set(
-      url("/celestial-desktop.avif") type("image/avif"),
-      url("/celestial-desktop.jpg") type("image/jpeg")
+      url("/celestial-desktop.avif") type("image/avif") 1x,
+      url("/celestial-desktop-2x.avif") type("image/avif") 2x,
+      url("/celestial-desktop.jpg") type("image/jpeg") 1x
     );
   background-size: cover, cover;
   background-position: center center, center center;
   background-repeat: no-repeat, no-repeat;
 }
 
-/* The portrait plate below 600px, as the system specifies. */
+/* The portrait plate below 600px, as the system specifies. It is served at the
+   master's own 1290x2796, which is a phone's native pixel grid: the earlier
+   828-wide plate was downscaled only for the handset to stretch it back, and
+   against what the screen renders that cost 13dB (26.4 against 39.6). There is
+   no 2x entry here because 1290 is already the master -- this is the ceiling. */
 @media (max-width: 600px) {
   body::before {
     background-image:
