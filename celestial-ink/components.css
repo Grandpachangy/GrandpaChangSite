@@ -1,0 +1,80 @@
+/* Celestial Ink — component styles. Load after tokens.css.
+   Fonts (hosted): https://fonts.googleapis.com/css2?family=Cinzel:wght@400..700&family=Jost:wght@300..600&family=JetBrains+Mono:wght@400;600&display=swap */
+
+.ci-root { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.ci-root ::selection { background: var(--nebula-soft); color: var(--ink); }
+.ci-root a { color: var(--nebula); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* ---- Button ---- */
+.ci-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 40px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: 500 13px/1.3 var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.ci-btn:focus-visible { outline: none; box-shadow: var(--glow-focus); }
+.ci-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.ci-btn--primary { background: var(--ink); color: var(--on-ink); }
+.ci-btn--primary:hover { background: var(--nova); }
+.ci-btn--ghost { background: transparent; color: var(--ink); border-color: var(--orbit); }
+.ci-btn--ghost:hover { background: var(--hover); }
+.ci-btn--quiet { background: transparent; color: var(--muted); }
+.ci-btn--quiet:hover { color: var(--ink); background: var(--hover); }
+.ci-btn--danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.ci-btn .ci-spark { width: 10px; height: 10px; }
+
+/* ---- Sparkle glyph (the system's one ornament) ---- */
+.ci-spark { display: inline-block; width: 12px; height: 12px; background: currentColor; clip-path: path('M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z'); flex: none; }
+
+/* ---- Card: an engraved plate ---- */
+.ci-card { position: relative; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: var(--space-6); }
+.ci-card--plate { border-radius: var(--radius-none); border-color: var(--orbit); outline: 1px solid var(--hairline); outline-offset: 4px; }
+.ci-card--plate::before, .ci-card--plate::after { content: ""; position: absolute; width: 9px; height: 9px; background: var(--ink); clip-path: path('M4.5 0Q5 4 9 4.5Q5 5 4.5 9Q4 5 0 4.5Q4 4 4.5 0Z'); }
+.ci-card--plate::before { top: -9px; left: -9px; }
+.ci-card--plate::after { bottom: -9px; right: -9px; }
+.ci-card__title { font: 500 24px/1.2 var(--font-display); letter-spacing: .03em; margin: 0 0 var(--space-2); color: var(--ink); }
+.ci-card__meta { font: 400 14px/1.5 var(--font-sans); color: var(--muted); margin: 0; }
+
+/* ---- Input ---- */
+.ci-field { display: grid; gap: var(--space-1); }
+.ci-field__label { font: 500 13px/1.3 var(--font-sans); color: var(--ink); }
+.ci-field__hint { font: 400 13px/1.4 var(--font-sans); color: var(--muted); }
+.ci-input { width: 100%; min-height: 44px; padding: var(--space-3); background: var(--raised); color: var(--ink); border: 1px solid var(--orbit); border-radius: var(--radius-md); font: 400 16px/1.4 var(--font-sans); }
+.ci-input::placeholder { color: var(--muted); }
+.ci-input:focus { outline: none; border-color: var(--nebula); box-shadow: var(--glow-focus); }
+.ci-field--error .ci-input { border-color: var(--danger); }
+.ci-field--error .ci-field__hint { color: var(--danger); }
+
+/* ---- Badge ---- */
+.ci-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--orbit); font: 500 12.5px/1.4 var(--font-sans); color: var(--ink); background: transparent; }
+.ci-badge--accent { border-color: transparent; background: var(--nebula-soft); color: var(--nebula); }
+.ci-badge--success { color: var(--success); border-color: var(--success); }
+.ci-badge--warning { color: var(--warning); border-color: var(--warning); }
+.ci-badge--danger { color: var(--danger); border-color: var(--danger); }
+.ci-badge__dot { width: 6px; height: 6px; border-radius: var(--radius-orbit); background: currentColor; }
+
+/* ---- Code block / terminal ---- */
+.ci-code { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); overflow: hidden; font: 400 14px/1.65 var(--font-mono); color: var(--ink); }
+.ci-code__bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--hairline); font: 400 12.5px/1.5 var(--font-mono); color: var(--muted); }
+.ci-code__bar .ci-spark { color: var(--nova); width: 10px; height: 10px; }
+.ci-code pre { margin: 0; padding: var(--space-3) var(--space-4); overflow-x: auto; }
+.ci-code .ln { color: var(--dust); user-select: none; display: inline-block; width: 2.5ch; }
+.ci-code .k { color: var(--nebula); }
+.ci-code .s { color: var(--muted); font-style: italic; }
+.ci-code .c { color: var(--dust); }
+.ci-code .add { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); display: block; }
+.ci-code .del { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); display: block; }
+.ci-code .hl { background: var(--nebula-soft); display: block; }
+.ci-code code { font: inherit; }
+.ci-root :not(pre) > code { font: 400 0.875em/1 var(--font-mono); background: var(--raised); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 1px 5px; }
+
+/* ---- Nav bar ---- */
+.ci-nav { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(10px); flex-wrap: wrap; }
+.ci-nav__brand { display: flex; align-items: center; gap: var(--space-2); font: 600 17px/1 var(--font-display); letter-spacing: .06em; color: var(--ink); text-decoration: none; }
+.ci-nav__links { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.ci-nav__link { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font: 500 13px/1.3 var(--font-sans); color: var(--muted); text-decoration: none; position: relative; }
+.ci-nav__link:hover { color: var(--ink); background: var(--hover); }
+.ci-nav__link[aria-current="page"] { color: var(--ink); }
+.ci-nav__link[aria-current="page"]::after { content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: -13px; height: 1px; background: var(--nebula); }
+
+/* ---- Backdrop: the wallpaper behind a hero ---- */
+.ci-backdrop { position: relative; isolation: isolate; overflow: hidden; background: #050506 center / cover no-repeat; color: #f2f2ee; }
+.ci-backdrop::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(5,5,6,.85) 0%, rgba(5,5,6,.45) 45%, rgba(5,5,6,0) 75%); }
+.ci-backdrop__title { font: 600 64px/1.02 var(--font-display); letter-spacing: .02em; margin: 0; text-wrap: balance; }
+.ci-backdrop__sub { font: 400 19px/1.45 var(--font-sans); color: #c9c9cf; max-width: 36ch; margin: var(--space-3) 0 var(--space-6); }
+@media (max-width: 600px) { .ci-backdrop__title { font-size: 40px; } }

@@ -12,9 +12,8 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <!-- Film grain over the plate, at the system's `grain` strength. Decoration
-       only: it sits behind the content and takes no pointer events. -->
-  <div class="grain" aria-hidden="true"></div>
+  <!-- The moving half of the backdrop; see index.html. -->
+  <div class="sky-live" aria-hidden="true"></div>
 
   <main class="legal">
     <a class="legal__back" href="/">← Back to the site</a>
@@ -118,5 +117,7 @@
       <a href="/">← Back to the site</a>
     </p>
   </main>
+
+  <script defer src="/sky.js"></script>
 </body>
 </html>

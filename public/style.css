@@ -93,7 +93,6 @@
   --win-rgb: 159, 211, 176;
   --hairline-rgb: 44, 44, 49;
   --orbit-rgb: 74, 74, 82;
-  --nova-rgb: 255, 255, 255;  /* the brightest point: star specks, the active mark */
 
   /* Lines, not shadows. --edge and --edge-hi were faint violet washes; they are
      now the chart's own hairline and orbit rules, which is what they were
@@ -259,11 +258,13 @@ body {
 body::before {
   content: "";
   position: fixed;
-  /* Oversized by 3% so the drift below never pulls an edge into view. */
-  inset: -3%;
+  /* Exactly the viewport, and still: the live overlay is laid over this image
+     with the same viewBox and `xMidYMid slice`, which matches `cover` only
+     while the plate sits where cover puts it. Any drift or oversize here would
+     slide the painted sky out from under the drawn one. */
+  inset: 0;
   z-index: -3;  /* the plate, furthest back */
   pointer-events: none;
-  animation: sky-drift 150s ease-in-out infinite;
   background-color: var(--void);
   background-image:
     linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
@@ -300,128 +301,218 @@ body::before {
 }
 
 /* ============================================================
-   Ambient sky
+   The living layers
 
-   The plate is a photograph of an engraving, so it cannot twinkle by itself.
-   These three layers give it life without asking the design system for anything
-   it does not have. All of them are decoration: no markup, no hit targets, and
-   every one sits behind the content on a negative z-index.
+   The wallpaper is drawn, not photographed, so its parts are real objects and
+   can move. The vector source splits into two halves on the same viewBox:
 
-   The movement is the sky's own. A star chart turns, so the speck layer turns
-   with it -- one revolution every twenty minutes, far below the threshold where
-   an eye reads it as motion, but enough that the page is never quite the same
-   twice. The plate itself only drifts, since rotating a photographed engraving
-   would read as a wobble rather than as the sky.
+     - the plate above, which is everything that never moves (milky-way,
+       starfield, sky-arcs, sun, compass, planets, constellations, film-grain),
+       rasterised to AVIF exactly as before;
+     - this overlay, which carries only the six layers that do move (orrery,
+       both wings, figure, falling-feathers, sparkles) on a transparent ground.
 
-   Everything here animates `transform` or `opacity` alone, which the compositor
-   handles without re-rasterising the 4K plate. Nothing animates a property that
-   triggers layout or paint.
+   Splitting them is what keeps this affordable. `starfield` alone is 11,543
+   elements; animating it, or shipping it as live DOM, would be absurd for a
+   field of dots that never changes. The six that move are about 3,400 nodes,
+   and the plate got 55% lighter for losing them.
+
+   `cover` on the plate and `xMidYMid slice` on the overlay are the same
+   geometry, so the two stay on one grid at every window shape. Verified by
+   compositing the two back together and diffing against a render of the
+   untouched source: 38-48dB with no systematic offset.
+
+   The script fetches the overlay after first paint and injects it, so the page
+   never waits on it and no-JS, slow-network and reduced-motion visitors simply
+   keep the still plate -- which is the whole picture, minus its movement.
    ============================================================ */
 
-@keyframes sky-drift {
-  0%, 100% { transform: translate3d(-0.55%, -0.35%, 0); }
-  50%      { transform: translate3d(0.55%, 0.35%, 0); }
-}
-
-/* The turning sphere. A rotating layer only has to clear the viewport's
-   diagonal, which is 1.414x, so 1.5x is the whole requirement and anything
-   beyond it just parks specks permanently off screen -- at the 1.7x this
-   started on, two thirds of them were never visible and the breathing had
-   almost nothing on screen to act on. Placed after the plate in paint order so
-   the specks sit over it. */
-body::after {
-  content: "";
+.sky-live {
   position: fixed;
-  inset: -25%;
-  z-index: -2;  /* specks over the plate */
+  inset: 0;
+  z-index: -2;      /* over the plate at -3, under every bit of content */
   pointer-events: none;
-  animation: sky-turn 1200s linear infinite, sky-breathe 19s ease-in-out infinite;
-  background-repeat: no-repeat;
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(var(--nova-rgb), 0.9) 0, rgba(var(--nova-rgb), 0.9) 1px, transparent 1.8px),
-    radial-gradient(circle at 27% 9%,  rgba(var(--nova-rgb), 0.55) 0, rgba(var(--nova-rgb), 0.55) 1.2px, transparent 2px),
-    radial-gradient(circle at 41% 23%, rgba(var(--violet-soft-rgb), 0.7) 0, rgba(var(--violet-soft-rgb), 0.7) 1px, transparent 1.7px),
-    radial-gradient(circle at 58% 13%, rgba(var(--nova-rgb), 0.75) 0, rgba(var(--nova-rgb), 0.75) 1px, transparent 1.6px),
-    radial-gradient(circle at 73% 26%, rgba(var(--nova-rgb), 0.5) 0, rgba(var(--nova-rgb), 0.5) 1.3px, transparent 2.1px),
-    radial-gradient(circle at 88% 16%, rgba(var(--violet-soft-rgb), 0.6) 0, rgba(var(--violet-soft-rgb), 0.6) 1px, transparent 1.7px),
-    radial-gradient(circle at 8%  41%, rgba(var(--nova-rgb), 0.6) 0, rgba(var(--nova-rgb), 0.6) 1.1px, transparent 1.9px),
-    radial-gradient(circle at 33% 47%, rgba(var(--nova-rgb), 0.85) 0, rgba(var(--nova-rgb), 0.85) 1px, transparent 1.6px),
-    radial-gradient(circle at 64% 38%, rgba(var(--violet-soft-rgb), 0.5) 0, rgba(var(--violet-soft-rgb), 0.5) 1.2px, transparent 2px),
-    radial-gradient(circle at 92% 44%, rgba(var(--nova-rgb), 0.7) 0, rgba(var(--nova-rgb), 0.7) 1px, transparent 1.7px),
-    radial-gradient(circle at 18% 62%, rgba(var(--nova-rgb), 0.5) 0, rgba(var(--nova-rgb), 0.5) 1.2px, transparent 2px),
-    radial-gradient(circle at 46% 71%, rgba(var(--nova-rgb), 0.8) 0, rgba(var(--nova-rgb), 0.8) 1px, transparent 1.6px),
-    radial-gradient(circle at 69% 64%, rgba(var(--violet-soft-rgb), 0.65) 0, rgba(var(--violet-soft-rgb), 0.65) 1.1px, transparent 1.8px),
-    radial-gradient(circle at 84% 78%, rgba(var(--nova-rgb), 0.55) 0, rgba(var(--nova-rgb), 0.55) 1.2px, transparent 2px),
-    radial-gradient(circle at 24% 86%, rgba(var(--nova-rgb), 0.7) 0, rgba(var(--nova-rgb), 0.7) 1px, transparent 1.7px),
-    radial-gradient(circle at 55% 92%, rgba(var(--violet-soft-rgb), 0.5) 0, rgba(var(--violet-soft-rgb), 0.5) 1.1px, transparent 1.9px),
-    radial-gradient(circle at 5%  28%, rgba(var(--nova-rgb), 0.65) 0, rgba(var(--nova-rgb), 0.65) 1px, transparent 1.7px),
-    radial-gradient(circle at 37% 34%, rgba(var(--nova-rgb), 0.5) 0, rgba(var(--nova-rgb), 0.5) 1.2px, transparent 2px),
-    radial-gradient(circle at 51% 54%, rgba(var(--violet-soft-rgb), 0.6) 0, rgba(var(--violet-soft-rgb), 0.6) 1px, transparent 1.8px),
-    radial-gradient(circle at 78% 51%, rgba(var(--nova-rgb), 0.8) 0, rgba(var(--nova-rgb), 0.8) 1px, transparent 1.6px),
-    radial-gradient(circle at 96% 68%, rgba(var(--nova-rgb), 0.55) 0, rgba(var(--nova-rgb), 0.55) 1.2px, transparent 2px),
-    radial-gradient(circle at 14% 75%, rgba(var(--violet-soft-rgb), 0.55) 0, rgba(var(--violet-soft-rgb), 0.55) 1.1px, transparent 1.9px),
-    radial-gradient(circle at 60% 82%, rgba(var(--nova-rgb), 0.7) 0, rgba(var(--nova-rgb), 0.7) 1px, transparent 1.7px),
-    radial-gradient(circle at 90% 90%, rgba(var(--nova-rgb), 0.5) 0, rgba(var(--nova-rgb), 0.5) 1.2px, transparent 2px),
-    radial-gradient(circle at 30% 57%, rgba(var(--nova-rgb), 0.75) 0, rgba(var(--nova-rgb), 0.75) 1px, transparent 1.6px),
-    radial-gradient(circle at 70% 8%,  rgba(var(--violet-soft-rgb), 0.6) 0, rgba(var(--violet-soft-rgb), 0.6) 1.1px, transparent 1.8px);
+  opacity: 0;
+  transition: opacity 1.2s ease;
 }
 
-@keyframes sky-turn {
+/* Not 1. The veil that keeps text readable is painted into the plate, under
+   this layer, so anything drawn here would otherwise arrive at full strength
+   over a backdrop that has been dimmed to 38% -- the angel brighter than the
+   sky it stands in, and brighter than it was when the whole drawing was one
+   flat image. Matching the overlay's alpha to what the veil leaves through
+   puts the ink back at the weight it had before the split. */
+.sky-live.is-ready {
+  opacity: calc(1 - var(--veil));
+}
+
+
+.sky-live svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Each group turns about a point the brief gives in viewBox units, so the
+   transforms have to be read in that space rather than in CSS pixels. */
+.sky-live [id="orrery"],
+.sky-live [id="wing-left"],
+.sky-live [id="wing-right"],
+.sky-live [id="figure"],
+.sky-live [id="halo-ring"] {
+  transform-box: view-box;
+}
+
+/* Only the wings and the figure get a layer of their own: they are the large,
+   continuously moving groups. Promoting the rest would cost texture memory for
+   shapes that move once every few minutes. */
+.sky-live [id="wing-left"],
+.sky-live [id="wing-right"],
+.sky-live [id="figure"] {
+  will-change: transform;
+}
+
+/* 2. The orrery turns: one revolution every 240s about the emblem centre. */
+.sky-live [id="orrery"] {
+  transform-origin: 1180px 560px;
+  animation: ci-orrery 240s linear infinite;
+}
+
+/* 3. The wings breathe, and 4. the angel floats with them, so the two share a
+   period and both run on the same 6s clock. The wings mirror each other. */
+.sky-live [id="wing-right"] {
+  transform-origin: 1216px 528px;
+  animation: ci-wing-right 6s ease-in-out infinite alternate;
+}
+
+.sky-live [id="wing-left"] {
+  transform-origin: 1144px 528px;
+  animation: ci-wing-left 6s ease-in-out infinite alternate;
+}
+
+.sky-live [id="figure"] {
+  transform-origin: 1180px 560px;
+  animation: ci-float 6s ease-in-out infinite alternate;
+}
+
+/* 5. The halo glows. */
+.sky-live [id="halo-ring"] {
+  transform-origin: 1180px 384px;
+  animation: ci-halo 4s ease-in-out infinite alternate;
+}
+
+@keyframes ci-orrery {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
 
-@keyframes sky-breathe {
-  0%, 100% { opacity: 0.45; }
-  50%      { opacity: 0.95; }
+/* The wings rotate about the shoulder and ride the float, since they are
+   siblings of `figure` rather than children of it and would otherwise part
+   company with the body as it rises. */
+@keyframes ci-wing-right {
+  from { transform: translateY(0) rotate(0deg); }
+  to   { transform: translateY(-6px) rotate(-2.5deg); }
 }
 
-/* Film grain, at the system's `grain` strength of 0.08. The tile is a single
-   feTurbulence rendered once by the browser and repeated, so it costs one small
-   texture rather than a shipped image. Stepping it between eight positions is
-   what makes it read as grain and not as a dirty screen; the step() timing is
-   deliberate, since a smooth slide would look like the whole page sliding. */
-.grain {
-  position: fixed;
-  /* The overhang has to exceed the largest shift in `grain-shift`, which is why
-     that keyframe moves in px and not in percentages: a percentage there
-     resolves against this layer's own width, so -6% was 92px against 50px of
-     overhang and tore a bare strip open along the edge on every step. */
-  inset: -80px;
-  z-index: -1;  /* grain last, over both, as film grain sits on the print */
-  pointer-events: none;
-  opacity: 0.08;
-  animation: grain-shift 0.8s steps(1) infinite;
-  background-repeat: repeat;
-  background-size: 180px 180px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+@keyframes ci-wing-left {
+  from { transform: translateY(0) rotate(0deg); }
+  to   { transform: translateY(-6px) rotate(2.5deg); }
 }
 
-@keyframes grain-shift {
-  0%   { transform: translate3d(0, 0, 0); }
-  12%  { transform: translate3d(-23px, 11px, 0); }
-  25%  { transform: translate3d(17px, -19px, 0); }
-  37%  { transform: translate3d(-11px, -15px, 0); }
-  50%  { transform: translate3d(21px, 16px, 0); }
-  62%  { transform: translate3d(-19px, 8px, 0); }
-  75%  { transform: translate3d(13px, 22px, 0); }
-  87%  { transform: translate3d(-16px, -12px, 0); }
+@keyframes ci-float {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-6px); }
 }
 
-/* Reduced motion keeps all three layers -- they are part of the theme, not
-   ornament on top of it -- and simply stops them moving. The grain holds a
-   still frame, the specks hold mid-breath, the plate sits where it started. */
+@keyframes ci-halo {
+  from { opacity: 0.75; }
+  to   { opacity: 1; }
+}
+
+/* 1. Stars twinkle. The script tags a sample of `sparkles` with one of these
+   classes and a random delay, rather than the whole group, so the dense
+   `starfield` underneath is left alone as the brief asks. */
+.sky-live .ci-tw {
+  animation-name: ci-twinkle;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes ci-twinkle {
+  from { opacity: 0.5; }
+  to   { opacity: 1; }
+}
+
+/* 7. Feathers fall, each on its own clock, drifting down and fading out. */
+.sky-live .ci-fall {
+  animation-name: ci-feather;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+@keyframes ci-feather {
+  0%   { transform: translateY(0); opacity: 0; }
+  12%  { opacity: 0.9; }
+  78%  { opacity: 0.55; }
+  100% { transform: translateY(40px); opacity: 0; }
+}
+
+/* 6. The eyes flicker: a long hold, then a brief dip, so it reads as a blink
+   rather than as a pulse. */
+.sky-live .ci-eye {
+  animation-name: ci-blink;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+/* The dip is 1.5% of the cycle, which at the 8-12s the script hands out is
+   120-180ms -- the brief's ~150ms. The stops are doubled so the ramps either
+   side are 0.1% (about 10ms) and it reads as a blink, not a throb. */
+@keyframes ci-blink {
+  0%, 97.9%   { opacity: 1; }
+  98%, 99.4%  { opacity: 0.3; }
+  99.5%, 100% { opacity: 1; }
+}
+
+/* The mobile plate is a different drawing on a different viewBox, so its
+   pivots differ. Everything else about the motion is the same. */
+@media (max-width: 600px) {
+  .sky-live [id="orrery"] { transform-origin: 322px 720px; }
+  .sky-live [id="wing-right"] { transform-origin: 342px 702px; }
+  .sky-live [id="wing-left"] { transform-origin: 302px 702px; }
+  .sky-live [id="figure"] { transform-origin: 322px 720px; }
+  .sky-live [id="halo-ring"] { transform-origin: 322px 622px; }
+}
+
+/* Set while the tab is hidden. Pausing beats stopping: the wings and feathers
+   resume from where they were rather than snapping back to the top of their
+   cycle when the visitor returns.
+
+   This has to come after every rule above that sets `animation`, and not
+   beside the other .sky-live state rules where it belongs by subject. The
+   shorthand writes animation-play-state back to `running`, and
+   `.sky-live.is-paused *` and `.sky-live [id="orrery"]` have identical
+   specificity -- so placed earlier it lost the cascade and the clock kept
+   running in a hidden tab. */
+.sky-live.is-paused,
+.sky-live.is-paused * {
+  animation-play-state: paused;
+}
+
+/* Reduced motion gets the picture without the movement. The overlay stays and
+   its animations come off, rather than the overlay being hidden: the angel,
+   the wings and the orrery live here now, so hiding it would leave a sky with
+   nothing in it. "Static image only, no overlay animation" is served by
+   stopping the motion, not by dropping the subject. */
 @media (prefers-reduced-motion: reduce) {
-  body::before,
-  body::after,
-  .grain {
-    animation: none;
-  }
-
-  body::after {
-    opacity: 0.7;
+  .sky-live,
+  .sky-live * {
+    animation: none !important;
+    transform: none !important;
   }
 }
+
 
 /* ============================================================
    Motion system

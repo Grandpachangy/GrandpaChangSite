@@ -56,9 +56,11 @@
 <body>
   <a class="skip-link" href="#watch">Skip to the stream</a>
 
-  <!-- Film grain over the plate, at the system's `grain` strength. Decoration
-       only: it sits behind the content and takes no pointer events. -->
-  <div class="grain" aria-hidden="true"></div>
+  <!-- The moving half of the backdrop. sky.js fetches the vector overlay and
+       lays it over the flat plate; if it never does, the plate is already the
+       whole picture, minus its movement. Decoration only: behind the content,
+       no pointer events. -->
+  <div class="sky-live" aria-hidden="true"></div>
 
   <!-- Click rings are drawn here so they can appear anywhere on the page
        without touching the layout of whatever was clicked. -->
@@ -403,6 +405,7 @@
   </div>
 
   <script src="script.js"></script>
+  <script defer src="/sky.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
 </body>
