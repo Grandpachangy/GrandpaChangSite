@@ -1,0 +1,15 @@
+# grandpachang.com
+
+User-agent: *
+# The API routes return JSON for the page's own widgets. They are not pages,
+# they change every few seconds, and some of them cost a Twitch or Riot call
+# to serve -- so there is nothing here worth crawling and a real cost to
+# having them crawled.
+# ...except the preview card. Twitter's and Facebook's scrapers apply
+# robots.txt to the og:image fetch as well as to the page, so a blanket
+# Disallow here would have quietly killed the link previews. Allow wins on the
+# longer match.
+Allow: /api/og
+Disallow: /api/
+
+Sitemap: https://grandpachang.com/sitemap.xml

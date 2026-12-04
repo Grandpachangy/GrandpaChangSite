@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GrandpaChang | Live &amp; VODs</title>
   <meta name="description" content="Watch GrandpaChang live, catch up on recent VODs, and see what he's playing in League of Legends right now." />
-  <meta name="theme-color" content="#0d0718" />
+  <meta name="theme-color" content="#050506" />
   <link rel="canonical" href="https://grandpachang.com/" />
 
   <!-- Link previews: without these, sharing the site in Discord, Twitter or
@@ -15,14 +15,69 @@
   <meta property="og:title" content="GrandpaChang | Live &amp; VODs" />
   <meta property="og:description" content="Watch live, catch up on recent VODs, and see what he's playing in League of Legends right now." />
   <meta property="og:url" content="https://grandpachang.com/" />
-  <meta property="og:image" content="https://grandpachang.com/og.jpg" />
+  <!-- Not a file: api/og.js picks between a live and an offline card so a
+       link posted mid-stream looks like one. og.jpg stays on disk because
+       platforms that cached it as this site's preview still ask for it. -->
+  <meta property="og:image" content="https://grandpachang.com/api/og" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="GrandpaChang — live streams, VODs and League status" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="GrandpaChang | Live &amp; VODs" />
   <meta name="twitter:description" content="Watch live, catch up on recent VODs, and see what he's playing in League of Legends right now." />
-  <meta name="twitter:image" content="https://grandpachang.com/og.jpg" />
+  <meta name="twitter:image" content="https://grandpachang.com/api/og" />
+
+  <!-- Structured data. Without it a search engine sees a page about someone
+       called GrandpaChang and has to infer that the Twitch, YouTube, TikTok
+       and X links beside it are the same person. Saying so outright is what
+       lets the profiles be shown together rather than as four unrelated
+       results. The @id references tie the three nodes into one graph. -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Person",
+          "@id": "https://grandpachang.com/#person",
+          "name": "GrandpaChang",
+          "url": "https://grandpachang.com/",
+          "image": "https://grandpachang.com/avatar.jpg",
+          "description": "Twitch streamer. Live streams, VODs and League of Legends.",
+          "sameAs": [
+            "https://www.twitch.tv/grandpachang",
+            "https://www.youtube.com/@Grandpa_Chang",
+            "https://www.tiktok.com/@changstreams",
+            "https://x.com/changgrandpa"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://grandpachang.com/#website",
+          "url": "https://grandpachang.com/",
+          "name": "GrandpaChang",
+          "inLanguage": "en",
+          "about": {
+            "@id": "https://grandpachang.com/#person"
+          },
+          "publisher": {
+            "@id": "https://grandpachang.com/#person"
+          }
+        },
+        {
+          "@type": "ProfilePage",
+          "@id": "https://grandpachang.com/#profilepage",
+          "url": "https://grandpachang.com/",
+          "isPartOf": {
+            "@id": "https://grandpachang.com/#website"
+          },
+          "mainEntity": {
+            "@id": "https://grandpachang.com/#person"
+          }
+        }
+      ]
+    }
+  </script>
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />

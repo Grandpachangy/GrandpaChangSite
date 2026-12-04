@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Source for the link-preview cards. Rendered to JPEG by build-og.sh, once
+     per state; api/og.js picks between the results at request time.
+
+     ?state=live or ?state=offline selects the variant. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face{font-family:Cinzel;src:url("../public/fonts/cinzel-latin.woff2") format("woff2");font-weight:400 700;font-display:block}
+  @font-face{font-family:Jost;src:url("../public/fonts/jost-latin.woff2") format("woff2");font-weight:300 600;font-display:block}
+  :root{
+    --void:#050506; --moon:#f2f2ee; --moon-dim:#9a9aa2;
+    --violet:#bdb9dc; --live-red:#ff3b5c; --hairline:#2c2c31;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1200px;height:630px;overflow:hidden}
+  body{background:var(--void);font-family:Jost,system-ui,sans-serif;color:var(--moon)}
+  .card{position:relative;width:1200px;height:630px;overflow:hidden}
+  .bg{position:absolute;inset:0;
+      background-image:url("../public/celestial-desktop.e34df5fd.jpg");
+      background-size:128% auto;background-position:62% 42%}
+  /* The art runs bright through the Milky Way band; without this the text
+     sitting on top of it loses its contrast exactly where the band crosses. */
+  .scrim{position:absolute;inset:0;
+    background:linear-gradient(100deg,
+      rgba(5,5,6,.97) 0%, rgba(5,5,6,.93) 34%,
+      rgba(5,5,6,.72) 52%, rgba(5,5,6,.28) 72%, rgba(5,5,6,.10) 100%)}
+  .frame{position:absolute;inset:26px;border:1px solid rgba(44,44,49,.9);border-radius:4px}
+  .inner{position:absolute;left:84px;top:0;height:630px;width:660px;
+         display:flex;flex-direction:column;justify-content:center;gap:0}
+  .kicker{font-size:23px;letter-spacing:.30em;text-transform:uppercase;
+          color:var(--violet);font-weight:500;margin-bottom:26px}
+  h1{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:92px;
+     line-height:1.0;letter-spacing:.012em;color:var(--moon)}
+  .rule{width:96px;height:1px;background:var(--hairline);margin:30px 0 26px}
+  .sub{font-size:30px;line-height:1.38;color:var(--moon-dim);font-weight:300;max-width:560px}
+  .badge{display:inline-flex;align-items:center;gap:13px;align-self:flex-start;
+         margin-top:38px;padding:13px 26px 13px 22px;border-radius:999px;
+         background:rgba(255,59,92,.14);border:1px solid rgba(255,59,92,.55)}
+  .badge .dot{width:13px;height:13px;border-radius:50%;background:var(--live-red);
+              box-shadow:0 0 16px 3px rgba(255,59,92,.65)}
+  .badge .txt{font-size:25px;letter-spacing:.20em;text-transform:uppercase;
+              font-weight:600;color:#ffd9e0}
+  .host{position:absolute;left:84px;bottom:66px;font-size:22px;
+        letter-spacing:.16em;text-transform:uppercase;color:#6e6e76;font-weight:400}
+  body[data-state="offline"] .badge{display:none}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="bg"></div>
+    <div class="scrim"></div>
+    <div class="frame"></div>
+    <div class="inner">
+      <div class="kicker">Twitch</div>
+      <h1>GrandpaChang</h1>
+      <div class="rule"></div>
+      <div class="sub">Live streams, recent VODs, and what he&rsquo;s playing in League right now.</div>
+      <div class="badge"><span class="dot"></span><span class="txt">Live now</span></div>
+    </div>
+    <div class="host">grandpachang.com</div>
+  </div>
+<script>
+  var s = new URLSearchParams(location.search).get("state") || "offline";
+  document.body.dataset.state = s;
+</script>
+</body>
+</html>
