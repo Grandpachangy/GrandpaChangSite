@@ -1,47 +1,111 @@
+/* Celestial Ink: an engraved star chart for the screen.
+   Three families, all variable and all latin-subset. Self-hosted rather than
+   loaded from fonts.googleapis.com, because the consent banner and the privacy
+   notice both promise that nothing reaches a third party before the visitor
+   allows it -- and a webfont request carries an IP address like any other. */
+
 @font-face {
-  font-family: "Inter";
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/cinzel-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url("/fonts/jost-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
   font-style: normal;
   font-weight: 400 600;
   font-display: swap;
-  src: url("/fonts/inter-latin.woff2") format("woff2");
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-@font-face {
-  font-family: "Space Grotesk";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/space-grotesk-700-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
+/* Celestial Ink -- Void (dark).
+   Starlight on void: a greyscale ladder from bg to pure light, line work doing
+   the job colour usually does, and one accent -- nebula, the faint violet cast
+   of the Milky Way -- for links, focus and the current tab.
 
-/* Moonlit violet palette: near-black plum ground, moonlight for text, violet
-   as the working accent, magenta for the electric highlights, and crimson
-   held back exclusively for the live/defeat states so it keeps its urgency. */
+   The token names are the ones this stylesheet has always used, so every rule
+   keeps working; only the values moved. The mapping onto Celestial Ink's own
+   names is written beside each one.
+
+   Every colour also appears as an `-rgb` channel triplet. The stylesheet had
+   155 inline rgba() literals -- 127 of them tinted violet -- which is where the
+   glows, veils and gradients lived. Hardcoded, they would have survived a
+   palette change and left purple haloes over a monochrome chart. Routed through
+   these, the whole site re-tints from this one block. */
 :root {
-  --void: #07040d;
-  --deep: #0d0718;
-  --plum: #1a0f2e;
-  --plum-hi: #251642;
+  --void: #050506;        /* bg      -- the night sky */
+  --deep: #0c0c0e;        /* surface -- one step up: cards, panels */
+  --plum: #141417;        /* raised  -- menus, inputs, selected rows */
+  --plum-hi: #1e1e22;     /* hover   -- hover and pressed fills */
 
-  --violet: #a06bff;
-  --violet-soft: #c8a6ff;
-  --magenta: #e05cff;
+  --violet: #bdb9dc;      /* nebula  -- the single accent */
+  --violet-soft: #d6d3e8; /* a lighter nebula, for the softer glows */
+  --magenta: #ffffff;     /* nova    -- the brightest point on the chart */
 
-  --moon: #ece6ff;
-  --moon-dim: #9b90bd;
+  --moon: #f2f2ee;        /* ink     -- all primary text and line work */
+  --moon-dim: #9a9aa2;    /* muted   -- secondary text, captions, timestamps */
 
+  /* Deliberately NOT desaturated to Celestial Ink's danger salmon. This is the
+     one thing on the page that has to be seen from across a room, and a
+     monochrome live dot reads as ornament rather than signal. The theme keeps
+     its discipline everywhere else; the live state is the exception that earns
+     its colour. */
   --live-red: #ff3b5c;
-  --win: #4ade80;
+  --win: #9fd3b0;         /* success -- desaturated into the night palette */
 
-  --surface: rgba(26, 15, 46, 0.66);
-  --surface-hi: rgba(37, 22, 66, 0.82);
-  --edge: rgba(180, 140, 255, 0.14);
-  --edge-hi: rgba(200, 165, 255, 0.45);
-  --glow: rgba(160, 107, 255, 0.28);
+  /* Celestial Ink's own additions: the chart's line work. */
+  --hairline: #2c2c31;    /* 1px dividers and quiet borders: the chart grid */
+  --orbit: #4a4a52;       /* control borders, engraved rules (3:1 on bg) */
+  --dust: #6e6e76;        /* decoration only -- specks and ticks, never text */
+  --nova: #ffffff;        /* the brightest point */
+  --nebula-soft: #1b1a26; /* tinted backdrop behind the accent */
+  --on-ink: #050506;      /* text on an ink-filled surface, e.g. a primary button */
+  --warning: #e7c886;
+  --danger: #f0a39a;
+  --info: #a8c3ea;
+
+  --void-rgb: 5, 5, 6;
+  --deep-rgb: 12, 12, 14;
+  --plum-rgb: 20, 20, 23;
+  --plum-hi-rgb: 30, 30, 34;
+  --violet-rgb: 189, 185, 220;
+  --violet-soft-rgb: 214, 211, 232;
+  --magenta-rgb: 255, 255, 255;
+  --moon-rgb: 242, 242, 238;
+  --moon-dim-rgb: 154, 154, 162;
+  --live-red-rgb: 255, 59, 92;
+  --win-rgb: 159, 211, 176;
+  --hairline-rgb: 44, 44, 49;
+  --orbit-rgb: 74, 74, 82;
+
+  /* Lines, not shadows. --edge and --edge-hi were faint violet washes; they are
+     now the chart's own hairline and orbit rules, which is what they were
+     always standing in for. */
+  --surface: rgba(var(--deep-rgb), 0.66);
+  --surface-hi: rgba(var(--plum-rgb), 0.82);
+  --edge: rgba(var(--hairline-rgb), 0.9);
+  --edge-hi: rgba(var(--orbit-rgb), 0.95);
+  --glow: rgba(var(--violet-rgb), 0.2);
+
+  --font-display: Cinzel, "Cormorant SC", Georgia, serif;
+  --font-sans: Jost, "Futura PT", "Avenir Next", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
@@ -85,7 +149,7 @@ html {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(7, 4, 13, 0.55);
+  background: rgba(var(--void-rgb), 0.55);
 }
 
 /* The border is transparent and the background is clipped to the padding box,
@@ -96,11 +160,11 @@ html {
   background-clip: padding-box;
   /* Alpha is carried in the stops rather than an opacity property, which the
      scrollbar pseudo-elements don't reliably honour. */
-  background-image: linear-gradient(180deg, rgba(160, 107, 255, 0.7), rgba(224, 92, 255, 0.7));
+  background-image: linear-gradient(180deg, rgba(var(--violet-rgb), 0.7), rgba(var(--magenta-rgb), 0.7));
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-image: linear-gradient(180deg, rgba(200, 165, 255, 0.9), rgba(224, 92, 255, 0.9));
+  background-image: linear-gradient(180deg, rgba(var(--violet-soft-rgb), 0.9), rgba(var(--magenta-rgb), 0.9));
 }
 
 ::-webkit-scrollbar-thumb:active {
@@ -118,7 +182,7 @@ html {
 @supports not selector(::-webkit-scrollbar) {
   :root {
     scrollbar-width: thin;
-    scrollbar-color: var(--violet) rgba(7, 4, 13, 0.55);
+    scrollbar-color: var(--violet) rgba(var(--void-rgb), 0.55);
   }
 }
 
@@ -126,10 +190,10 @@ body {
   /* Moonglow in the upper right, falling away to near-black at the foot of
      the page -- the light direction the reference art shares. */
   background:
-    radial-gradient(115% 75% at 76% 2%, #4c2f80 0%, #2d1a4f 26%, #170d2b 58%, #0b0616 80%, var(--void) 100%);
+    radial-gradient(115% 75% at 76% 2%, #23222c 0%, #16161c 26%, #0e0e12 58%, #08080a 80%, var(--void) 100%);
   background-attachment: fixed;
   color: var(--moon);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-sans);
   position: relative;
   overflow-x: hidden;
 }
@@ -169,9 +233,9 @@ body {
   position: absolute;
   inset: -25%;
   background:
-    radial-gradient(closest-side circle at 72% 16%, rgba(200, 166, 255, 0.13), rgba(200, 166, 255, 0.07) 40%, rgba(200, 166, 255, 0.02) 72%, transparent),
-    radial-gradient(closest-side circle at 22% 62%, rgba(160, 107, 255, 0.1), rgba(160, 107, 255, 0.05) 40%, rgba(160, 107, 255, 0.015) 72%, transparent),
-    radial-gradient(closest-side circle at 58% 88%, rgba(224, 92, 255, 0.065), rgba(224, 92, 255, 0.03) 40%, rgba(224, 92, 255, 0.01) 72%, transparent);
+    radial-gradient(closest-side circle at 72% 16%, rgba(var(--violet-soft-rgb), 0.13), rgba(var(--violet-soft-rgb), 0.07) 40%, rgba(var(--violet-soft-rgb), 0.02) 72%, transparent),
+    radial-gradient(closest-side circle at 22% 62%, rgba(var(--violet-rgb), 0.1), rgba(var(--violet-rgb), 0.05) 40%, rgba(var(--violet-rgb), 0.015) 72%, transparent),
+    radial-gradient(closest-side circle at 58% 88%, rgba(var(--magenta-rgb), 0.065), rgba(var(--magenta-rgb), 0.03) 40%, rgba(var(--magenta-rgb), 0.01) 72%, transparent);
   animation: wash-drift 54s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -194,11 +258,11 @@ body {
     conic-gradient(
       from 0deg,
       transparent 0deg,
-      rgba(160, 107, 255, 0.07) 40deg,
+      rgba(var(--violet-rgb), 0.07) 40deg,
       transparent 90deg,
-      rgba(224, 92, 255, 0.05) 160deg,
+      rgba(var(--magenta-rgb), 0.05) 160deg,
       transparent 220deg,
-      rgba(180, 140, 255, 0.06) 300deg,
+      rgba(var(--violet-rgb), 0.06) 300deg,
       transparent 360deg
     );
   filter: blur(40px);
@@ -235,11 +299,11 @@ body {
   height: calc(100% + 300px);
   background-size: 300px 300px;
   background-image:
-    radial-gradient(1px 1px at 20% 30%, rgba(236, 230, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 65% 15%, rgba(200, 166, 255, 0.4), transparent),
-    radial-gradient(1px 1px at 40% 70%, rgba(236, 230, 255, 0.35), transparent),
-    radial-gradient(1px 1px at 88% 55%, rgba(236, 230, 255, 0.45), transparent),
-    radial-gradient(1px 1px at 10% 88%, rgba(200, 166, 255, 0.35), transparent);
+    radial-gradient(1px 1px at 20% 30%, rgba(var(--moon-rgb), 0.5), transparent),
+    radial-gradient(1px 1px at 65% 15%, rgba(var(--violet-soft-rgb), 0.4), transparent),
+    radial-gradient(1px 1px at 40% 70%, rgba(var(--moon-rgb), 0.35), transparent),
+    radial-gradient(1px 1px at 88% 55%, rgba(var(--moon-rgb), 0.45), transparent),
+    radial-gradient(1px 1px at 10% 88%, rgba(var(--violet-soft-rgb), 0.35), transparent);
   animation: drift-300 150s linear infinite, twinkle-soft 9s ease-in-out infinite alternate;
 }
 
@@ -247,11 +311,11 @@ body {
   height: calc(100% + 400px);
   background-size: 400px 400px;
   background-image:
-    radial-gradient(1.4px 1.4px at 30% 20%, rgba(236, 230, 255, 0.7), transparent),
-    radial-gradient(1.2px 1.2px at 75% 45%, rgba(224, 92, 255, 0.45), transparent),
-    radial-gradient(1.4px 1.4px at 15% 60%, rgba(236, 230, 255, 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 55% 85%, rgba(200, 166, 255, 0.5), transparent),
-    radial-gradient(1.4px 1.4px at 92% 78%, rgba(236, 230, 255, 0.55), transparent);
+    radial-gradient(1.4px 1.4px at 30% 20%, rgba(var(--moon-rgb), 0.7), transparent),
+    radial-gradient(1.2px 1.2px at 75% 45%, rgba(var(--magenta-rgb), 0.45), transparent),
+    radial-gradient(1.4px 1.4px at 15% 60%, rgba(var(--moon-rgb), 0.55), transparent),
+    radial-gradient(1.2px 1.2px at 55% 85%, rgba(var(--violet-soft-rgb), 0.5), transparent),
+    radial-gradient(1.4px 1.4px at 92% 78%, rgba(var(--moon-rgb), 0.55), transparent);
   animation: drift-400 95s linear infinite, twinkle-soft 6s ease-in-out infinite alternate;
 }
 
@@ -259,10 +323,10 @@ body {
   height: calc(100% + 500px);
   background-size: 500px 500px;
   background-image:
-    radial-gradient(2px 2px at 25% 35%, rgba(236, 230, 255, 0.9), transparent),
-    radial-gradient(1.8px 1.8px at 70% 12%, rgba(200, 166, 255, 0.8), transparent),
-    radial-gradient(2px 2px at 45% 72%, rgba(236, 230, 255, 0.75), transparent),
-    radial-gradient(1.8px 1.8px at 90% 62%, rgba(224, 92, 255, 0.6), transparent);
+    radial-gradient(2px 2px at 25% 35%, rgba(var(--moon-rgb), 0.9), transparent),
+    radial-gradient(1.8px 1.8px at 70% 12%, rgba(var(--violet-soft-rgb), 0.8), transparent),
+    radial-gradient(2px 2px at 45% 72%, rgba(var(--moon-rgb), 0.75), transparent),
+    radial-gradient(1.8px 1.8px at 90% 62%, rgba(var(--magenta-rgb), 0.6), transparent);
   animation: drift-500 60s linear infinite, twinkle-bright 4.5s ease-in-out infinite alternate;
 }
 
@@ -319,9 +383,9 @@ body {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(236, 230, 255, 0.46) 0%,
-    rgba(200, 166, 255, 0.22) 30%,
-    rgba(160, 107, 255, 0.09) 54%,
+    rgba(var(--moon-rgb), 0.46) 0%,
+    rgba(var(--violet-soft-rgb), 0.22) 30%,
+    rgba(var(--violet-rgb), 0.09) 54%,
     transparent 74%
   );
   animation: corona-pulse 11s ease-in-out infinite alternate;
@@ -338,12 +402,12 @@ body {
   inset: 0;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 62% 66%, rgba(150, 130, 200, 0.28) 0%, transparent 12%),
-    radial-gradient(circle at 38% 34%, rgba(150, 130, 200, 0.22) 0%, transparent 9%),
-    radial-gradient(circle at 55% 26%, rgba(150, 130, 200, 0.18) 0%, transparent 7%),
-    radial-gradient(circle at 30% 62%, rgba(150, 130, 200, 0.2) 0%, transparent 8%),
-    radial-gradient(circle at 42% 40%, #ffffff 0%, #efeaff 42%, #cdbdf5 78%, #a892e0 100%);
-  box-shadow: 0 0 70px rgba(236, 230, 255, 0.42), 0 0 160px rgba(160, 107, 255, 0.28);
+    radial-gradient(circle at 62% 66%, rgba(var(--moon-dim-rgb), 0.28) 0%, transparent 12%),
+    radial-gradient(circle at 38% 34%, rgba(var(--moon-dim-rgb), 0.22) 0%, transparent 9%),
+    radial-gradient(circle at 55% 26%, rgba(var(--moon-dim-rgb), 0.18) 0%, transparent 7%),
+    radial-gradient(circle at 30% 62%, rgba(var(--moon-dim-rgb), 0.2) 0%, transparent 8%),
+    radial-gradient(circle at 42% 40%, var(--nova) 0%, var(--moon) 42%, var(--violet-soft) 78%, var(--violet) 100%);
+  box-shadow: 0 0 70px rgba(var(--moon-rgb), 0.42), 0 0 160px rgba(var(--violet-rgb), 0.28);
 }
 
 /* ---------- Cloudbanks ---------- */
@@ -364,7 +428,7 @@ body {
 .clouds--ceiling {
   top: 0;
   height: 26vh;
-  color: #33254f;
+  color: #26262d;
   opacity: 0.8;
   transform: scaleY(-1);
   animation: churn-ceiling 78s ease-in-out infinite alternate;
@@ -378,7 +442,7 @@ body {
 .clouds--far {
   bottom: 0;
   height: 32vh;
-  color: #2b1a4d;
+  color: var(--plum-hi);
   opacity: 0.62;
   animation: churn-far 96s ease-in-out infinite alternate;
 }
@@ -391,7 +455,7 @@ body {
 .clouds--near {
   bottom: 0;
   height: 24vh;
-  color: #241542;
+  color: var(--plum);
   opacity: 0.92;
   animation: churn-near 64s ease-in-out infinite alternate;
 }
@@ -415,13 +479,13 @@ body {
 
 .flash--a {
   top: 0;
-  background: radial-gradient(ellipse at 68% 0%, rgba(224, 92, 255, 0.5), rgba(160, 107, 255, 0.16) 42%, transparent 68%);
+  background: radial-gradient(ellipse at 68% 0%, rgba(var(--magenta-rgb), 0.5), rgba(var(--violet-rgb), 0.16) 42%, transparent 68%);
   animation: sheet 31s linear infinite;
 }
 
 .flash--b {
   top: 4vh;
-  background: radial-gradient(ellipse at 24% 0%, rgba(200, 166, 255, 0.4), rgba(160, 107, 255, 0.12) 40%, transparent 66%);
+  background: radial-gradient(ellipse at 24% 0%, rgba(var(--violet-soft-rgb), 0.4), rgba(var(--violet-rgb), 0.12) 40%, transparent 66%);
   animation: sheet 47s linear infinite 18s;
 }
 
@@ -502,7 +566,7 @@ body {
    along the moon-facing edge and reads as a lit rim rather than a glow. The
    offset is the same for every branch, since they share one light source. */
 .branch__rim {
-  background: linear-gradient(205deg, rgba(236, 230, 255, 0.5), rgba(160, 107, 255, 0.2) 60%, transparent);
+  background: linear-gradient(205deg, rgba(var(--moon-rgb), 0.5), rgba(var(--violet-rgb), 0.2) 60%, transparent);
   -webkit-mask-image: var(--limbs);
   mask-image: var(--limbs);
   -webkit-mask-repeat: no-repeat;
@@ -633,7 +697,7 @@ body {
 .vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 42%, transparent 46%, rgba(7, 4, 13, 0.3) 80%, rgba(7, 4, 13, 0.6) 100%);
+  background: radial-gradient(ellipse at 50% 42%, transparent 46%, rgba(var(--void-rgb), 0.3) 80%, rgba(var(--void-rgb), 0.6) 100%);
 }
 
 @media (max-width: 700px) {
@@ -686,7 +750,7 @@ body {
   margin: -7px 0 0 -7px;
   border-radius: 50%;
   border: 1.5px solid var(--violet-soft);
-  box-shadow: 0 0 14px rgba(200, 166, 255, 0.55);
+  box-shadow: 0 0 14px rgba(var(--violet-soft-rgb), 0.55);
   animation: ring-out 0.6s var(--ease-out) forwards;
 }
 
@@ -705,7 +769,7 @@ body {
   transform: scaleX(0);
   transform-origin: 0 50%;
   background: linear-gradient(90deg, var(--violet), var(--magenta));
-  box-shadow: 0 0 12px rgba(224, 92, 255, 0.6);
+  box-shadow: 0 0 12px rgba(var(--magenta-rgb), 0.6);
   will-change: transform;
 }
 
@@ -793,7 +857,7 @@ main, .site-header, .site-footer {
 }
 
 .site-header.is-stuck {
-  background: rgba(10, 6, 22, 0.72);
+  background: rgba(var(--deep-rgb), 0.72);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom-color: var(--edge);
@@ -804,10 +868,10 @@ main, .site-header, .site-footer {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
 .brand-mark {
@@ -818,7 +882,7 @@ main, .site-header, .site-footer {
 
 @keyframes brand-glow {
   from { opacity: 0.7; text-shadow: 0 0 8px var(--glow); }
-  to { opacity: 1; text-shadow: 0 0 20px rgba(200, 166, 255, 0.75); }
+  to { opacity: 1; text-shadow: 0 0 20px rgba(var(--violet-soft-rgb), 0.75); }
 }
 
 .header-links {
@@ -842,8 +906,8 @@ main, .site-header, .site-footer {
   border: 1px solid var(--edge);
   padding: 0.4rem 0.9rem;
   border-radius: 999px;
-  background-color: rgba(26, 15, 46, 0.35);
-  background-image: linear-gradient(90deg, rgba(160, 107, 255, 0.4), rgba(224, 92, 255, 0.2));
+  background-color: rgba(var(--plum-rgb), 0.35);
+  background-image: linear-gradient(90deg, rgba(var(--violet-rgb), 0.4), rgba(var(--magenta-rgb), 0.2));
   background-repeat: no-repeat;
   background-position: left center;
   background-size: 0% 100%;
@@ -855,7 +919,7 @@ main, .site-header, .site-footer {
 .social-link:hover {
   color: var(--moon);
   border-color: var(--edge-hi);
-  box-shadow: 0 0 20px rgba(160, 107, 255, 0.25);
+  box-shadow: 0 0 20px rgba(var(--violet-rgb), 0.25);
   background-size: 100% 100%;
   transform: translateY(-2px);
 }
@@ -907,7 +971,7 @@ main, .site-header, .site-footer {
   border: 1px solid var(--edge);
   border-radius: 14px;
   background: var(--surface-hi);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 30px rgba(160, 107, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 30px rgba(var(--violet-rgb), 0.14);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transform-origin: top right;
@@ -940,7 +1004,7 @@ main, .site-header, .site-footer {
 
 .menu__item:hover,
 .menu__item:focus-visible {
-  background: rgba(160, 107, 255, 0.22);
+  background: rgba(var(--violet-rgb), 0.22);
   color: var(--moon);
 }
 
@@ -1010,7 +1074,7 @@ main, .site-header, .site-footer {
   margin-top: 0.1rem;
   border-radius: 999px;
   border: 1px solid var(--edge);
-  background: rgba(7, 4, 13, 0.7);
+  background: rgba(var(--void-rgb), 0.7);
   transition: background 0.22s var(--ease-out), border-color 0.22s var(--ease-out);
 }
 
@@ -1071,9 +1135,9 @@ main {
 .live-banner {
   margin: 1rem 0;
   border-radius: 14px;
-  background: linear-gradient(90deg, rgba(255, 59, 92, 0.16), rgba(160, 107, 255, 0.1));
-  border: 1px solid rgba(255, 59, 92, 0.4);
-  box-shadow: 0 0 30px rgba(255, 59, 92, 0.12);
+  background: linear-gradient(90deg, rgba(var(--live-red-rgb), 0.16), rgba(var(--violet-rgb), 0.1));
+  border: 1px solid rgba(var(--live-red-rgb), 0.4);
+  box-shadow: 0 0 30px rgba(var(--live-red-rgb), 0.12);
   transition: opacity 0.3s ease;
   animation: banner-in 0.5s var(--ease-out) backwards;
 }
@@ -1095,15 +1159,15 @@ main {
   height: 10px;
   border-radius: 50%;
   background: var(--live-red);
-  box-shadow: 0 0 0 0 rgba(255, 59, 92, 0.6);
+  box-shadow: 0 0 0 0 rgba(var(--live-red-rgb), 0.6);
   animation: pulse 1.6s infinite;
   flex-shrink: 0;
 }
 
 @keyframes pulse {
-  0% { box-shadow: 0 0 0 0 rgba(255, 59, 92, 0.6); }
-  70% { box-shadow: 0 0 0 10px rgba(255, 59, 92, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 59, 92, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(var(--live-red-rgb), 0.6); }
+  70% { box-shadow: 0 0 0 10px rgba(var(--live-red-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--live-red-rgb), 0); }
 }
 
 .live-banner__text {
@@ -1168,8 +1232,8 @@ main {
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--edge);
-  box-shadow: 0 0 60px rgba(160, 107, 255, 0.14), inset 0 0 60px rgba(26, 15, 46, 0.6);
-  background: radial-gradient(ellipse at center, #1c1134 0%, #0a0517 100%);
+  box-shadow: 0 0 60px rgba(var(--violet-rgb), 0.14), inset 0 0 60px rgba(var(--plum-rgb), 0.6);
+  background: radial-gradient(ellipse at center, var(--plum) 0%, var(--void) 100%);
 }
 
 .offline-panel__inner {
@@ -1189,20 +1253,20 @@ main {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: rgba(160, 107, 255, 0.22);
+  background: rgba(var(--violet-rgb), 0.22);
   border: 1px solid var(--edge);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.2rem;
   color: var(--moon);
-  box-shadow: 0 0 30px rgba(160, 107, 255, 0.3);
+  box-shadow: 0 0 30px rgba(var(--violet-rgb), 0.3);
   animation: mark-breathe 3.4s ease-in-out infinite alternate;
 }
 
 @keyframes mark-breathe {
-  from { transform: scale(1); box-shadow: 0 0 20px rgba(160, 107, 255, 0.22); }
-  to { transform: scale(1.06); box-shadow: 0 0 38px rgba(160, 107, 255, 0.42); }
+  from { transform: scale(1); box-shadow: 0 0 20px rgba(var(--violet-rgb), 0.22); }
+  to { transform: scale(1.06); box-shadow: 0 0 38px rgba(var(--violet-rgb), 0.42); }
 }
 
 .offline-panel__text {
@@ -1243,7 +1307,7 @@ main {
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--edge);
-  box-shadow: 0 0 60px rgba(160, 107, 255, 0.16);
+  box-shadow: 0 0 60px rgba(var(--violet-rgb), 0.16);
 }
 
 .player-frame iframe {
@@ -1269,7 +1333,7 @@ main {
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--edge);
-  background: rgba(10, 6, 22, 0.7);
+  background: rgba(var(--deep-rgb), 0.7);
   color: var(--moon);
   font-size: 1rem;
   line-height: 1;
@@ -1287,14 +1351,14 @@ main {
 
 .popout-btn--wide.is-active,
 .popout-btn.is-active {
-  background: rgba(160, 107, 255, 0.5);
+  background: rgba(var(--violet-rgb), 0.5);
   border-color: var(--edge-hi);
 }
 
 .popout-btn:hover {
-  background: rgba(160, 107, 255, 0.35);
+  background: rgba(var(--violet-rgb), 0.35);
   border-color: var(--edge-hi);
-  box-shadow: 0 0 16px rgba(160, 107, 255, 0.4);
+  box-shadow: 0 0 16px rgba(var(--violet-rgb), 0.4);
   transform: translateY(-1px);
 }
 
@@ -1328,8 +1392,8 @@ main {
   margin: 0;
   padding: 0.5rem 0.9rem;
   border-radius: 8px;
-  border: 1px solid rgba(255, 59, 92, 0.5);
-  background: rgba(10, 6, 22, 0.92);
+  border: 1px solid rgba(var(--live-red-rgb), 0.5);
+  background: rgba(var(--deep-rgb), 0.92);
   color: var(--moon);
   font-size: 0.75rem;
   line-height: 1.4;
@@ -1361,7 +1425,7 @@ main {
   height: auto;
   padding-top: min(202px, 50.6vw);
   z-index: 500;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 0 40px rgba(160, 107, 255, 0.18);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 0 40px rgba(var(--violet-rgb), 0.18);
   animation: dock-in 0.4s var(--ease-out);
 }
 
@@ -1396,7 +1460,7 @@ main {
   overflow: hidden;
   border: 1px solid var(--edge);
   background: var(--deep);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(160, 107, 255, 0.14);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(var(--violet-rgb), 0.14);
   animation: dock-in 0.4s var(--ease-out);
 }
 
@@ -1406,7 +1470,7 @@ main {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.4rem 0.4rem 0.4rem 0.75rem;
-  background: rgba(160, 107, 255, 0.1);
+  background: rgba(var(--violet-rgb), 0.1);
 }
 
 .sidestream__label {
@@ -1428,7 +1492,7 @@ main {
 }
 
 .sidestream__close:hover {
-  background: rgba(200, 166, 255, 0.15);
+  background: rgba(var(--violet-soft-rgb), 0.15);
   color: var(--moon);
 }
 
@@ -1457,7 +1521,7 @@ main {
   border-radius: 999px;
   border: 1px solid var(--edge);
   background: var(--surface-hi);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 26px rgba(160, 107, 255, 0.14);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 26px rgba(var(--violet-rgb), 0.14);
   backdrop-filter: blur(8px);
   animation: dock-in 0.4s var(--ease-out);
 }
@@ -1468,7 +1532,7 @@ main {
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  box-shadow: 0 0 16px rgba(160, 107, 255, 0.35);
+  box-shadow: 0 0 16px rgba(var(--violet-rgb), 0.35);
   animation: spin-art 14s linear infinite;
 }
 
@@ -1585,8 +1649,8 @@ main {
 
 .league-tab:hover {
   color: var(--moon);
-  background: rgba(52, 32, 90, 0.95);
-  box-shadow: -8px 0 28px rgba(160, 107, 255, 0.3);
+  background: rgba(var(--plum-hi-rgb), 0.95);
+  box-shadow: -8px 0 28px rgba(var(--violet-rgb), 0.3);
 }
 
 .league-tab__icon {
@@ -1612,7 +1676,7 @@ main {
   border-right: none;
   border-radius: 12px 0 0 12px;
   background: var(--surface-hi);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45), 0 0 30px rgba(160, 107, 255, 0.12);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45), 0 0 30px rgba(var(--violet-rgb), 0.12);
   backdrop-filter: blur(8px);
   margin-right: -1px;
   transform: translateY(-50%);
@@ -1643,9 +1707,9 @@ main {
 }
 
 @keyframes pulse-green {
-  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
-  70% { box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(var(--win-rgb), 0.6); }
+  70% { box-shadow: 0 0 0 10px rgba(var(--win-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--win-rgb), 0); }
 }
 
 .league-head {
@@ -1724,8 +1788,8 @@ main {
   text-overflow: ellipsis;
 }
 
-.league-side--blue { color: #7fb2ff; }
-.league-side--red { color: #ff8f8f; }
+.league-side--blue { color: var(--info); }
+.league-side--red { color: var(--danger); }
 
 .league-section {
   display: flex;
@@ -1760,7 +1824,7 @@ main {
 .league-iconrow .league-me {
   outline: 2px solid var(--violet-soft);
   outline-offset: 1px;
-  box-shadow: 0 0 12px rgba(200, 166, 255, 0.55);
+  box-shadow: 0 0 12px rgba(var(--violet-soft-rgb), 0.55);
 }
 
 /* Separates the two team rows without adding another divider line. */
@@ -1781,8 +1845,8 @@ main {
 /* Win/loss colouring for the post-game state. */
 .league-card.is-win .league-dot { background: var(--win); }
 .league-card.is-loss .league-dot { background: var(--live-red); }
-.league-card.is-win .league-status { color: #86efac; }
-.league-card.is-loss .league-status { color: #ff8f8f; }
+.league-card.is-win .league-status { color: var(--win); }
+.league-card.is-loss .league-status { color: var(--danger); }
 
 @media (max-width: 640px) {
   .league-card {
@@ -1838,7 +1902,7 @@ main {
 .popout-restore-btn:hover {
   border-color: var(--edge-hi);
   color: var(--violet-soft);
-  box-shadow: 0 0 18px rgba(160, 107, 255, 0.3);
+  box-shadow: 0 0 18px rgba(var(--violet-rgb), 0.3);
 }
 
 .chat-frame {
@@ -1847,7 +1911,7 @@ main {
   overflow: hidden;
   border: 1px solid var(--edge);
   min-height: 300px;
-  box-shadow: 0 0 40px rgba(160, 107, 255, 0.1);
+  box-shadow: 0 0 40px rgba(var(--violet-rgb), 0.1);
 }
 
 .chat-frame iframe {
@@ -1875,7 +1939,7 @@ main {
 }
 
 .hero h1 {
-  font-family: "Space Grotesk", sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.8rem, 4vw, 2.6rem);
   margin: 0 0 0.75rem;
   /* Oversized gradient that slides, so the title shimmers like moonlight
@@ -1914,8 +1978,9 @@ main {
 .about__body h2,
 .socials-section h2 {
   position: relative;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 1.3rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.03em;
   margin: 0 0 1rem;
   padding-bottom: 0.55rem;
 }
@@ -1931,7 +1996,7 @@ main {
   height: 2px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--violet), var(--magenta));
-  box-shadow: 0 0 12px rgba(160, 107, 255, 0.6);
+  box-shadow: 0 0 12px rgba(var(--violet-rgb), 0.6);
   transform: scaleX(0);
   transform-origin: 0 50%;
   transition: transform 0.6s var(--ease-out) 0.15s;
@@ -2001,7 +2066,7 @@ html:not(.js) h2::after {
 .vod-card:hover {
   transform: translateY(-6px);
   border-color: var(--edge-hi);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(160, 107, 255, 0.22);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--violet-rgb), 0.22);
 }
 
 .vods-nav {
@@ -2013,7 +2078,7 @@ html:not(.js) h2::after {
   height: 40px;
   border-radius: 50%;
   border: 1px solid var(--edge);
-  background: rgba(10, 6, 22, 0.8);
+  background: rgba(var(--deep-rgb), 0.8);
   color: var(--moon);
   font-size: 1.4rem;
   line-height: 1;
@@ -2028,7 +2093,7 @@ html:not(.js) h2::after {
    moving, so a coloured fill and a glow were competing with the thing they
    scroll. */
 .vods-nav:hover:not(:disabled) {
-  background: rgba(31, 19, 55, 0.9);
+  background: rgba(var(--plum-hi-rgb), 0.9);
   border-color: var(--edge-hi);
 }
 
@@ -2074,7 +2139,7 @@ html:not(.js) h2::after {
 }
 
 .vod-card--skeleton .vod-card__player {
-  background: linear-gradient(100deg, #140b26 30%, #241542 50%, #140b26 70%);
+  background: linear-gradient(100deg, var(--deep) 30%, var(--plum-hi) 50%, var(--deep) 70%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -2123,7 +2188,7 @@ html:not(.js) h2::after {
   height: 52px;
   border-radius: 50%;
   border: 1px solid var(--edge);
-  background: rgba(10, 6, 22, 0.65);
+  background: rgba(var(--deep-rgb), 0.65);
   color: var(--moon);
   font-size: 1.1rem;
   cursor: pointer;
@@ -2132,9 +2197,9 @@ html:not(.js) h2::after {
 }
 
 .vod-card__player:hover .vod-card__play {
-  background: rgba(160, 107, 255, 0.6);
+  background: rgba(var(--violet-rgb), 0.6);
   transform: translate(-50%, -50%) scale(1.12);
-  box-shadow: 0 0 28px rgba(160, 107, 255, 0.6);
+  box-shadow: 0 0 28px rgba(var(--violet-rgb), 0.6);
 }
 
 .vod-card__body {
@@ -2181,14 +2246,14 @@ html:not(.js) h2::after {
   overflow: hidden;
   border: 1px solid var(--edge-hi);
   /* Shows through when no avatar file is present. */
-  background: radial-gradient(circle at 35% 30%, #3a2160 0%, #1c1134 60%, #0d0718 100%);
-  box-shadow: 0 0 50px rgba(160, 107, 255, 0.28);
+  background: radial-gradient(circle at 35% 30%, var(--plum-hi) 0%, var(--plum) 60%, var(--deep) 100%);
+  box-shadow: 0 0 50px rgba(var(--violet-rgb), 0.28);
   transition: transform 0.4s var(--ease-out), box-shadow 0.4s ease;
 }
 
 .about__avatar:hover {
   transform: scale(1.04);
-  box-shadow: 0 0 70px rgba(200, 166, 255, 0.45);
+  box-shadow: 0 0 70px rgba(var(--violet-soft-rgb), 0.45);
 }
 
 .about__avatar img {
@@ -2307,7 +2372,7 @@ html:not(.js) h2::after {
 .modal__scrim {
   position: absolute;
   inset: 0;
-  background: rgba(5, 3, 12, 0.72);
+  background: rgba(var(--void-rgb), 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: scrim-in 0.25s ease;
@@ -2326,8 +2391,8 @@ html:not(.js) h2::after {
   padding: 1.25rem 1.4rem 1.1rem;
   border: 1px solid var(--edge-hi);
   border-radius: 18px;
-  background: linear-gradient(160deg, rgba(45, 26, 79, 0.96), rgba(13, 7, 24, 0.98));
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(160, 107, 255, 0.2);
+  background: linear-gradient(160deg, rgba(var(--plum-rgb), 0.96), rgba(var(--deep-rgb), 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(var(--violet-rgb), 0.2);
   animation: panel-in 0.32s var(--ease-out);
 }
 
@@ -2345,8 +2410,9 @@ html:not(.js) h2::after {
 }
 
 .modal__title {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 1.15rem;
+  font-family: var(--font-sans);
+  font-size: 1.19rem;
+  font-weight: 500;
   margin: 0;
 }
 
@@ -2364,7 +2430,7 @@ html:not(.js) h2::after {
 }
 
 .modal__close:hover {
-  background: rgba(200, 166, 255, 0.16);
+  background: rgba(var(--violet-soft-rgb), 0.16);
   border-color: var(--edge-hi);
   color: var(--moon);
 }
@@ -2386,14 +2452,20 @@ html:not(.js) h2::after {
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--edge);
   border-radius: 12px;
-  background: rgba(10, 6, 22, 0.5);
+  background: rgba(var(--deep-rgb), 0.5);
+  /* Explicit, because this anchor never set one and was inheriting the
+     browser's own dark-mode link colour -- a blue-violet that happened to sit
+     close enough to the old purple to pass unnoticed. Against a monochrome
+     chart it reads as the one thing nobody styled. The children that need
+     their own colour still override it. */
+  color: var(--moon);
   text-decoration: none;
   transition: background 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
 }
 
 .playlist:hover,
 .playlist:focus-visible {
-  background: rgba(160, 107, 255, 0.16);
+  background: rgba(var(--violet-rgb), 0.16);
   border-color: var(--edge-hi);
 }
 
@@ -2465,14 +2537,14 @@ html:not(.js) h2::after {
 
 .account:hover {
   border-color: var(--edge-hi);
-  background: rgba(160, 107, 255, 0.1);
+  background: rgba(var(--violet-rgb), 0.1);
   transform: translateX(2px);
 }
 
 /* Reserves the row height before the ranks arrive. */
 .account--skeleton {
   height: 62px;
-  background: linear-gradient(100deg, rgba(255,255,255,0.02) 30%, rgba(160,107,255,0.1) 50%, rgba(255,255,255,0.02) 70%);
+  background: linear-gradient(100deg, rgba(255,255,255,0.02) 30%, rgba(var(--violet-rgb), 0.1) 50%, rgba(255,255,255,0.02) 70%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -2550,8 +2622,8 @@ html:not(.js) h2::after {
 
 /* The account currently in a game, matched against the live League poll. */
 .account.is-live {
-  border-color: rgba(74, 222, 128, 0.5);
-  background: rgba(74, 222, 128, 0.08);
+  border-color: rgba(var(--win-rgb), 0.5);
+  background: rgba(var(--win-rgb), 0.08);
 }
 
 .account__live {
@@ -2561,8 +2633,8 @@ html:not(.js) h2::after {
   flex-shrink: 0;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: rgba(74, 222, 128, 0.16);
-  color: #86efac;
+  background: rgba(var(--win-rgb), 0.16);
+  color: var(--win);
   font-size: 0.62rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2726,16 +2798,16 @@ html:not(.js) h2::after {
   -webkit-backdrop-filter: none;
 }
 
-.perf-lite .site-header.is-stuck { background: rgba(10, 6, 22, 0.94); }
+.perf-lite .site-header.is-stuck { background: rgba(var(--deep-rgb), 0.94); }
 .perf-lite .menu__panel,
 .perf-lite .league-tab,
 .perf-lite .league-card,
-.perf-lite .nowplaying { background: rgb(31, 19, 55); }
-.perf-lite .modal__scrim { background: rgba(5, 3, 12, 0.9); }
+.perf-lite .nowplaying { background: rgb(var(--plum-hi-rgb)); }
+.perf-lite .modal__scrim { background: rgba(var(--void-rgb), 0.9); }
 .perf-lite .popout-btn,
-.perf-lite .vods-nav { background: rgba(10, 6, 22, 0.92); }
-.perf-lite .player-note { background: rgba(10, 6, 22, 0.96); }
-.perf-lite .vod-card__play { background: rgba(10, 6, 22, 0.8); }
+.perf-lite .vods-nav { background: rgba(var(--deep-rgb), 0.92); }
+.perf-lite .player-note { background: rgba(var(--deep-rgb), 0.96); }
+.perf-lite .vod-card__play { background: rgba(var(--deep-rgb), 0.8); }
 
 /* The swirl blurs a large area while being animated, which forces a fresh
    rasterisation of that area in software. It keeps moving; it just stops
@@ -2907,7 +2979,7 @@ html:not(.js) h2::after {
   right: 0;
   bottom: 0;
   z-index: 90;
-  background: rgba(10, 6, 22, 0.97);
+  background: rgba(var(--deep-rgb), 0.97);
   border-top: 1px solid var(--edge-hi);
   backdrop-filter: blur(10px);
   animation: consent-rise 0.35s var(--ease-out) both;
@@ -2973,7 +3045,7 @@ html:not(.js) h2::after {
   padding: 0.6rem 1.15rem;
   border-radius: 10px;
   border: 1px solid var(--edge-hi);
-  background: rgba(160, 107, 255, 0.14);
+  background: rgba(var(--violet-rgb), 0.14);
   color: var(--moon);
   font: inherit;
   font-size: 0.82rem;
@@ -2984,7 +3056,7 @@ html:not(.js) h2::after {
 
 .consent__btn:hover,
 .consent__btn:focus-visible {
-  background: rgba(160, 107, 255, 0.26);
+  background: rgba(var(--violet-rgb), 0.26);
   border-color: var(--violet-soft);
 }
 
@@ -3008,7 +3080,7 @@ html:not(.js) h2::after {
   gap: 0.8rem;
   padding: 1.5rem;
   text-align: center;
-  background: rgba(10, 6, 22, 0.92);
+  background: rgba(var(--deep-rgb), 0.92);
   border-radius: inherit;
   z-index: 3;
 }
@@ -3025,7 +3097,7 @@ html:not(.js) h2::after {
   padding: 0.55rem 1.1rem;
   border-radius: 10px;
   border: 1px solid var(--edge-hi);
-  background: rgba(160, 107, 255, 0.16);
+  background: rgba(var(--violet-rgb), 0.16);
   color: var(--moon);
   font: inherit;
   font-size: 0.82rem;
@@ -3035,7 +3107,7 @@ html:not(.js) h2::after {
 
 .embed-gate__btn:hover,
 .embed-gate__btn:focus-visible {
-  background: rgba(160, 107, 255, 0.28);
+  background: rgba(var(--violet-rgb), 0.28);
 }
 
 /* Footer control that reopens the consent bar. A button, because it acts on
@@ -3060,7 +3132,17 @@ html:not(.js) h2::after {
   padding: 3rem 2.25rem 4rem;
 }
 
-.legal h1 { margin: 0 0 0.4rem; }
+/* The legal page's title is a page title, which Celestial Ink sets in Cinzel.
+   Its default size is already well above the 24px floor, so it needs only the
+   family and the display letter-spacing. The h2s below it are left in Jost:
+   there are a dozen of them down the page and inscriptional capitals that
+   often turn a privacy notice into an inscription. */
+.legal h1 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
 
 .legal__updated {
   margin: 0 0 2rem;
@@ -3085,6 +3167,19 @@ html:not(.js) h2::after {
 .legal li { margin-bottom: 0.35rem; }
 
 .legal a { color: var(--violet-soft); }
+
+/* The two links added with the consent banner never got a colour of their own,
+   so they were falling through to the browser's dark-mode default. Celestial
+   Ink puts links on nebula, which is the one accent and exactly what it is for. */
+.site-footer__legal a,
+.consent__meta a {
+  color: var(--violet);
+}
+
+.site-footer__legal a:hover,
+.consent__meta a:hover {
+  color: var(--violet-soft);
+}
 
 .legal__back {
   display: inline-block;

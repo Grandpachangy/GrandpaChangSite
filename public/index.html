@@ -36,8 +36,13 @@
        the consent gate on the embeds themselves. script.js adds them back the
        moment embeds are allowed, so the warm-up is only lost for visitors who
        were never going to load them. -->
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/space-grotesk-700-latin.woff2" crossorigin />
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin />
+  <!-- Jost first: it sets every word you actually read, so it is the one that
+       blocks first paint. Cinzel follows for the brand and the hero title.
+       JetBrains Mono is declared in the stylesheet but deliberately not
+       preloaded -- nothing on the page is set in it yet, and an unmatched
+       @font-face is never downloaded. -->
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/jost-latin.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-latin.woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <!-- Runs before the body parses. Marks that scripting is available, so the
        scroll-reveal states only hide content we can actually reveal again, and
