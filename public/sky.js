@@ -28,9 +28,34 @@
   if (!host || !window.fetch || !window.DOMParser) return;
 
   var MOBILE = "(max-width: 600px)";
+
+  // Every backdrop file is named with a hash of its own contents, so a URL
+  // always means one exact drawing. These are written out in full rather than
+  // assembled from parts because the hash is not something this file can know,
+  // and because build-backdrop.sh rewrites them here and in the stylesheet by
+  // matching the whole name.
+  //
+  // This exists because of a real failure. The plates and the overlay are
+  // cached for a day and a week respectively, while the HTML, CSS and this
+  // file revalidate on every request. Shipping new art under the old names
+  // meant a visitor who had been by recently got the new stylesheet -- which
+  // asks for the sky WITHOUT the sun, the compass, the planets, the
+  // constellations and the arcs, because the overlay draws those -- together
+  // with last week's overlay out of their cache, which did not draw them. Half
+  // the sky simply vanished, and no amount of reloading fixed it, because
+  // nothing was stale from the browser's point of view.
   var SOURCES = {
-    desktop: "/celestial-overlay-desktop.svg",
-    mobile: "/celestial-overlay-mobile.svg"
+    desktop: "/celestial-overlay-desktop.ce1d927e.svg",
+    mobile: "/celestial-overlay-mobile.88d4c46a.svg"
+  };
+
+  // The stripped plate, in the shapes image-set() will choose between.
+  var PLATES = {
+    desktopAvif1x: "/celestial-sky-desktop.75c53988.avif",
+    desktopAvif2x: "/celestial-sky-desktop-2x.5a49b7ae.avif",
+    desktopJpeg: "/celestial-sky-desktop.3b5929b6.jpg",
+    mobileAvif: "/celestial-sky-mobile.515d9bdb.avif",
+    mobileJpeg: "/celestial-sky-mobile.302e04de.jpg"
   };
 
   var mq = window.matchMedia(MOBILE);
@@ -193,8 +218,10 @@
   // flash this avoids -- never a broken image.
   function warmPlate() {
     var mobile = mq.matches;
-    var base = mobile ? "/celestial-sky-mobile" : "/celestial-sky-desktop";
-    var avif = base + (!mobile && window.devicePixelRatio > 1 ? "-2x" : "") + ".avif";
+    var avif = mobile
+      ? PLATES.mobileAvif
+      : (window.devicePixelRatio > 1 ? PLATES.desktopAvif2x : PLATES.desktopAvif1x);
+    var jpeg = mobile ? PLATES.mobileJpeg : PLATES.desktopJpeg;
 
     function decode(url) {
       var img = new Image();
@@ -203,7 +230,7 @@
     }
 
     return decode(avif)["catch"](function () {
-      return decode(base + ".jpg");
+      return decode(jpeg);
     })["catch"](function () {
       /* Neither decoded: go ahead anyway. A plate that will not load is the
          same problem whether or not we waited for it. */

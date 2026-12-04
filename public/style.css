@@ -274,12 +274,12 @@ body::before {
   pointer-events: none;
   background-color: var(--void);
   background-image:
-    url("/celestial-desktop.jpg");
+    url("/celestial-desktop.e34df5fd.jpg");
   background-image:
     image-set(
-      url("/celestial-desktop.avif") type("image/avif") 1x,
-      url("/celestial-desktop-2x.avif") type("image/avif") 2x,
-      url("/celestial-desktop.jpg") type("image/jpeg") 1x
+      url("/celestial-desktop.04b50b61.avif") type("image/avif") 1x,
+      url("/celestial-desktop-2x.7a70c5e4.avif") type("image/avif") 2x,
+      url("/celestial-desktop.e34df5fd.jpg") type("image/jpeg") 1x
     );
   background-size: cover;
   background-position: center center;
@@ -294,11 +294,11 @@ body::before {
 @media (max-width: 600px) {
   body::before {
     background-image:
-      url("/celestial-mobile.jpg");
+      url("/celestial-mobile.27439c81.jpg");
     background-image:
       image-set(
-        url("/celestial-mobile.avif") type("image/avif"),
-        url("/celestial-mobile.jpg") type("image/jpeg")
+        url("/celestial-mobile.9e86924a.avif") type("image/avif"),
+        url("/celestial-mobile.27439c81.jpg") type("image/jpeg")
       );
   }
 }
@@ -310,23 +310,23 @@ body::before {
    because two thirds of that file was the line work the overlay now owns. */
 html.sky-split body::before {
   background-image:
-    url("/celestial-sky-desktop.jpg");
+    url("/celestial-sky-desktop.3b5929b6.jpg");
   background-image:
     image-set(
-      url("/celestial-sky-desktop.avif") type("image/avif") 1x,
-      url("/celestial-sky-desktop-2x.avif") type("image/avif") 2x,
-      url("/celestial-sky-desktop.jpg") type("image/jpeg") 1x
+      url("/celestial-sky-desktop.75c53988.avif") type("image/avif") 1x,
+      url("/celestial-sky-desktop-2x.5a49b7ae.avif") type("image/avif") 2x,
+      url("/celestial-sky-desktop.3b5929b6.jpg") type("image/jpeg") 1x
     );
 }
 
 @media (max-width: 600px) {
   html.sky-split body::before {
     background-image:
-      url("/celestial-sky-mobile.jpg");
+      url("/celestial-sky-mobile.302e04de.jpg");
     background-image:
       image-set(
-        url("/celestial-sky-mobile.avif") type("image/avif"),
-        url("/celestial-sky-mobile.jpg") type("image/jpeg")
+        url("/celestial-sky-mobile.515d9bdb.avif") type("image/avif"),
+        url("/celestial-sky-mobile.302e04de.jpg") type("image/jpeg")
       );
   }
 }

@@ -84,9 +84,19 @@ enc_desktop "$OUT/png/sky-desktop.png"  celestial-sky-desktop
 enc_mobile  "$OUT/png/sky-mobile.png"   celestial-sky-mobile
 
 echo "installing into $PUB"
+# Clear the previous generation first. The names carry a content hash, so new
+# art lands under new names and the old files would otherwise pile up forever.
+rm -f "$PUB"/celestial-*.avif "$PUB"/celestial-*.jpg "$PUB"/celestial-overlay-*.svg
 cp "$OUT"/*.avif "$OUT"/*.jpg "$PUB/"
 cp "$OUT/svg/overlay-desktop.svg" "$PUB/celestial-overlay-desktop.svg"
 cp "$OUT/svg/overlay-mobile.svg"  "$PUB/celestial-overlay-mobile.svg"
+
+echo "hashing"
+# Names every file after its own contents and rewrites style.css and sky.js to
+# match. Not cosmetic: without it, new art under an old name meets a cached old
+# file in returning visitors' browsers and the sky comes apart. See the note at
+# the top of hash-assets.py.
+python3 -I hash-assets.py "$PUB"
 
 echo
 echo "Check before committing: every AVIF must decode to something other than"
