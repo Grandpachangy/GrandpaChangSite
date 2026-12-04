@@ -28,6 +28,18 @@ function redact(text, secret) {
 // "error 10" and "error 6" look equally like a server problem from outside and
 // only one of them is a thing on this end to fix.
 function lastfmHint(status, code) {
+  // The one that actually happened, on 2026-12-01. Last.fm put API reads
+  // behind a Pro subscription and kept only scrobbling and auth free --
+  // track.scrobble, track.updateNowPlaying, track.removeNowPlaying,
+  // auth.getSession, auth.getToken, auth.getMobileSession. user.getrecenttracks
+  // is not among them, so this endpoint stopped being answerable for free.
+  //
+  // Worth naming precisely, because every outward sign points the wrong way:
+  // scrobbling keeps working, the key is still valid, the username is still
+  // right, and nothing in the repo or in Vercel changed. Without this line the
+  // hint fell through to "unrecognised" and the cause took a web search to
+  // establish.
+  if (code === 33) return "Last.fm requires an active Pro subscription on the account that owns LASTFM_API_KEY for this method (their API change of 1 December 2026). The key and username are fine; reading recent tracks is simply no longer free. Nothing to fix in Vercel -- either subscribe, or move the card to another source.";
   if (code === 10) return "LASTFM_API_KEY is not a valid key -- create a new one at last.fm/api/accounts and replace it in Vercel.";
   if (code === 26) return "LASTFM_API_KEY has been suspended by Last.fm -- replace it in Vercel.";
   if (code === 4 || code === 9) return "Last.fm rejected the credentials -- check LASTFM_API_KEY in Vercel.";
@@ -62,6 +74,21 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // One shape for every way Last.fm can refuse, so a failure reported from the
+  // status code and one reported from the body read identically.
+  const sendFailureDiag = (status, code, message) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({
+      configured: true,
+      diag: {
+        lastfmStatus: status,
+        lastfmError: typeof code === "number" ? code : null,
+        lastfmMessage: redact(message, apiKey),
+        hint: lastfmHint(status, typeof code === "number" ? code : null),
+      },
+    });
+  };
+
   try {
     const url =
       "https://ws.audioscrobbler.com/2.0/" +
@@ -90,28 +117,37 @@ module.exports = async (req, res) => {
           const body = await response.json();
           if (body && typeof body === "object") {
             lastfmError = typeof body.error === "number" ? body.error : null;
-            lastfmMessage = redact(body.message, apiKey);
+            lastfmMessage = body.message;
           }
         } catch (parseErr) {
           // A non-JSON body (an HTML error page from a proxy, say). The status
           // code is still the answer, so report that and say nothing more.
         }
-        res.setHeader("Cache-Control", "no-store");
-        res.status(200).json({
-          configured: true,
-          diag: {
-            lastfmStatus: response.status,
-            lastfmError,
-            lastfmMessage,
-            hint: lastfmHint(response.status, lastfmError),
-          },
-        });
+        sendFailureDiag(response.status, lastfmError, lastfmMessage);
         return;
       }
       throw new Error(`Last.fm request failed: ${response.status}`);
     }
 
     const data = await response.json();
+
+    // Last.fm does not always put a refusal in the status code. The Pro paywall
+    // in particular has been reported arriving as HTTP 200 with the error in
+    // the body, and checking only response.ok let that variant through to the
+    // "nothing scrobbled" branch below: the card was hidden, nothing was
+    // logged, and diag cheerfully reported a healthy 200. A failure that
+    // presents as success is the worst shape of all -- and it is the shape this
+    // endpoint would have taken had Last.fm chosen a different status code.
+    if (data && typeof data.error === "number") {
+      if (wantsDiag) {
+        sendFailureDiag(response.status, data.error, data.message);
+        return;
+      }
+      throw new Error(
+        `Last.fm returned error ${data.error} with HTTP ${response.status}`
+      );
+    }
+
     const tracks =
       data && data.recenttracks && data.recenttracks.track
         ? [].concat(data.recenttracks.track)
