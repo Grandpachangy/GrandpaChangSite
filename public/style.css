@@ -136,6 +136,17 @@ html, body {
 
 html {
   scroll-behavior: smooth;
+  /* No elastic overscroll at either end. The wallpaper hangs on a fixed layer
+     that is pinned to the viewport, so when the page rubber-bands past the top
+     the content slides down off it and leaves a band of bare plate -- the Milky
+     Way with no header on it -- which reads as a gap rather than as a bounce.
+     The same thing happens at the foot. While the backdrop lived on `body` its
+     background propagated to the canvas and painted over the overscroll area,
+     so this only became visible once the plate moved onto its own layer.
+     Turning the bounce off is the fix that holds whichever layer a given engine
+     chooses to translate. It also disables pull-to-refresh on Android, which
+     this page has no use for. */
+  overscroll-behavior-y: none;
 }
 
 /* ============================================================
