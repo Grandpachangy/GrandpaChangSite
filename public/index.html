@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="perf-lite">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -44,13 +44,32 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/jost-latin.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-latin.woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
-  <!-- Runs before the body parses, so the scroll-reveal states only hide
-       content we can actually reveal again. The rendering tier used to be
-       settled here too; with the animated scene gone there is no tier left to
-       settle, so `perf-lite` sits on <html> directly and the stored
-       preference is gone with it. -->
+  <!-- Runs before the body parses. Marks that scripting is available, so the
+       scroll-reveal states only hide content we can actually reveal again, and
+       settles the backdrop here rather than in script.js at the end of the
+       body -- by then the plate has already been chosen and painted once, and
+       swapping it afterwards is the flash this avoids.
+
+       Still is the default: the animated backdrop is a live drawing of some
+       four thousand elements running behind the page, which is worth having
+       only if you want it. Only an explicit choice, made in the settings panel
+       or with ?lite=, turns it on, and that choice is what is stored. -->
   <script>
     document.documentElement.className += " js";
+    var lite = true;
+    try {
+      var p = new URLSearchParams(location.search).get("lite");
+      if (p === "1" || p === "0") {
+        lite = p === "1";
+      } else if (p !== "auto") {
+        var choice = localStorage.getItem("perf:choice");
+        if (choice !== null) lite = choice === "1";
+      }
+    } catch (e) {
+      /* No storage, or a malformed value: the still default stands, which is
+         the safe way to fail. */
+    }
+    if (lite) document.documentElement.className += " perf-lite";
   </script>
 </head>
 <body>
@@ -103,6 +122,36 @@
         <button type="button" class="twitch-link nav-btn" id="playlists-open" aria-haspopup="dialog">
           <span class="menu__mark" aria-hidden="true">♪</span>Playlists
         </button>
+
+        <!-- Display settings. The animated backdrop ships off, and this is the
+             only way to turn it on, so it has to be somewhere a visitor can
+             find rather than a ?lite= parameter only I know about. -->
+        <div class="menu menu--settings" data-menu>
+          <!-- Labelled, not just an icon: this is where someone goes when the
+               page feels wrong, and a bare cog isn't a promise of anything. No
+               aria-label -- the visible text is the accessible name. -->
+          <button type="button" class="twitch-link nav-btn menu__button"
+                  aria-expanded="false" aria-haspopup="true" aria-controls="menu-display"
+                  title="Display settings">
+            <span class="menu__mark" aria-hidden="true">⚙</span>Settings
+            <span class="menu__caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="menu__panel menu__panel--settings" id="menu-display" hidden>
+            <!-- Phrased as the thing you can switch on, not as the reduction
+                 that's already in force. Still is the default, so a "Reduced
+                 effects" switch would sit here permanently on, asking to undo
+                 something the visitor never chose. -->
+            <label class="setting" for="effects-toggle">
+              <span class="setting__text">
+                <span class="setting__name">Animated background</span>
+                <span class="setting__hint">The sky turns, the wings beat and the planets drift. Off by default because it keeps a live drawing running behind the page.</span>
+              </span>
+              <input type="checkbox" id="effects-toggle" class="setting__input" role="switch" />
+              <span class="setting__switch" aria-hidden="true"></span>
+            </label>
+            <p class="setting__state" id="effects-state"></p>
+          </div>
+        </div>
 
       </nav>
     </div>

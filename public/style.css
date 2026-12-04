@@ -235,12 +235,10 @@ body {
    in the dead band. An element that is `fixed; inset: 0` is simply viewport-
    sized, so `cover` measures the viewport on every browser, both faults gone.
 
-   Two layers, listed top-first as CSS wants them:
-     1. a flat veil of bg at the system's `veil` opacity, which is what makes
-        text readable over a field of stars without dimming the art into mud.
-        The spec asks for exactly this wherever words sit on the paper.
-     2. the wallpaper, covering and centred, so a crop at any window shape eats
-        the margins and leaves the emblem whole.
+   One layer: the wallpaper, covering and centred, so a crop at any window
+   shape eats the margins and leaves the emblem whole. The veil that makes text
+   readable over it is NOT painted here, though it was until the overlay grew to
+   hold most of the drawing. See `body::after` below.
 
    The first background-image line is a plain JPEG for anything that cannot parse
    image-set(); the second replaces it with AVIF where that is understood, which
@@ -252,9 +250,18 @@ body {
    1440px-wide viewport at 2880 device pixels, so that same 1920 plate is being
    upscaled, and against what the screen actually renders it scores only 28.0dB.
    The 4K master at q60 scores 36.6dB there. So the gain comes from pixels: the
-   `2x` entry hands Retina screens the full master at 522KB, while 1x screens
-   keep the 202KB plate and download nothing extra. `cover` sizes both the same
-   way, so the descriptors only choose the file. */
+   `2x` entry hands Retina screens the full master at 566KB, while 1x screens
+   keep the 192KB plate and download nothing extra. `cover` sizes both the same
+   way, so the descriptors only choose the file.
+
+   There are two plates, and this is the one that matters: the whole picture,
+   flat. Motion ships off, so this is what nearly every visit paints, and a
+   still page has no business being four thousand nodes of live SVG. The second
+   plate -- the same sky with everything the overlay draws taken out of it --
+   is below, behind a class that only goes on once the overlay is actually in
+   the document. That ordering is the point: the complete image always loads
+   first, so a failed fetch, a blocked request or no JavaScript at all leaves
+   the picture whole rather than stripped to bare stars. */
 body::before {
   content: "";
   position: fixed;
@@ -267,18 +274,16 @@ body::before {
   pointer-events: none;
   background-color: var(--void);
   background-image:
-    linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
     url("/celestial-desktop.jpg");
   background-image:
-    linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
     image-set(
       url("/celestial-desktop.avif") type("image/avif") 1x,
       url("/celestial-desktop-2x.avif") type("image/avif") 2x,
       url("/celestial-desktop.jpg") type("image/jpeg") 1x
     );
-  background-size: cover, cover;
-  background-position: center center, center center;
-  background-repeat: no-repeat, no-repeat;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
 }
 
 /* The portrait plate below 600px, as the system specifies. It is served at the
@@ -289,15 +294,67 @@ body::before {
 @media (max-width: 600px) {
   body::before {
     background-image:
-      linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
       url("/celestial-mobile.jpg");
     background-image:
-      linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
       image-set(
         url("/celestial-mobile.avif") type("image/avif"),
         url("/celestial-mobile.jpg") type("image/jpeg")
       );
   }
+}
+
+/* The second plate: sky, milky way and starfield, and nothing else. sky.js puts
+   `sky-split` on <html> in the same step that it appends the overlay, never
+   before, so there is no frame in which the furniture has been taken out of the
+   image but not yet drawn back. It is a third of the weight of the full plate,
+   because two thirds of that file was the line work the overlay now owns. */
+html.sky-split body::before {
+  background-image:
+    url("/celestial-sky-desktop.jpg");
+  background-image:
+    image-set(
+      url("/celestial-sky-desktop.avif") type("image/avif") 1x,
+      url("/celestial-sky-desktop-2x.avif") type("image/avif") 2x,
+      url("/celestial-sky-desktop.jpg") type("image/jpeg") 1x
+    );
+}
+
+@media (max-width: 600px) {
+  html.sky-split body::before {
+    background-image:
+      url("/celestial-sky-mobile.jpg");
+    background-image:
+      image-set(
+        url("/celestial-sky-mobile.avif") type("image/avif"),
+        url("/celestial-sky-mobile.jpg") type("image/jpeg")
+      );
+  }
+}
+
+/* The veil, which is what lets text sit on a field of stars without the art
+   being dimmed into mud -- the system asks for exactly this wherever words go
+   on the paper.
+
+   It used to be the top layer of the plate's own background, which was right
+   while the plate was the whole picture. It cannot stay there now. The overlay
+   paints ABOVE the plate, so a veil inside the plate dims only the half of the
+   drawing that did not move, and the live half then has to be faded to match --
+   which is not the same thing at all. Ink that was opaque in the flat image
+   stops being opaque: the milky way shows straight through the angel's wings.
+   Measured across the swap that way, the still page and the live one differed
+   by up to 72 of 255 on a channel, brightest exactly where the sky behind the
+   line work is brightest.
+
+   One flat layer over both halves instead, between the overlay at -2 and the
+   content at auto. Then the ink keeps its own weight, hides what it hid, and
+   the veil dims the finished picture the way it dimmed the finished image. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(var(--void-rgb), var(--veil));
 }
 
 /* ============================================================
@@ -306,25 +363,27 @@ body::before {
    The wallpaper is drawn, not photographed, so its parts are real objects and
    can move. The vector source splits into two halves on the same viewBox:
 
-     - the plate above, which is everything that never moves (milky-way,
-       starfield, sky-arcs, sun, compass, planets, constellations, film-grain),
-       rasterised to AVIF exactly as before;
-     - this overlay, which carries only the six layers that do move (orrery,
-       both wings, figure, falling-feathers, sparkles) on a transparent ground.
+     - the plate above, which keeps the contiguous bottom of the paint order --
+       `sky`, `milky-way`, `starfield` -- rasterised to AVIF as before;
+     - this overlay, which carries the contiguous top of it: `sky-arcs`, `sun`,
+       `compass`, `planets`, `constellations`, `orrery`, both wings, `figure`,
+       `falling-feathers`, `sparkles` and `film-grain`, on a transparent ground.
 
-   Splitting them is what keeps this affordable. `starfield` alone is 11,543
-   elements; animating it, or shipping it as live DOM, would be absurd for a
-   field of dots that never changes. The six that move are about 3,400 nodes,
-   and the plate got 55% lighter for losing them.
+   The cut has to be contiguous. The overlay paints above the plate as a whole,
+   so lifting a layer out of the middle would move it in front of everything
+   that used to sit over it: `milky-way` would end up over the stars it lies
+   behind, and `film-grain` left in the plate would stop being grain over the
+   picture. split.py asserts the animated set is the top run of the source's own
+   order and refuses to build otherwise.
+
+   `starfield` is what forces a split at all: 11,543 circles, and the brief
+   rules it out of the animation anyway. It and `milky-way` -- which is beneath
+   it -- are the whole of the plate. Everything else, about 4,400 nodes, moves.
 
    `cover` on the plate and `xMidYMid slice` on the overlay are the same
    geometry, so the two stay on one grid at every window shape. Verified by
    compositing the two back together and diffing against a render of the
-   untouched source: 38-48dB with no systematic offset.
-
-   The script fetches the overlay after first paint and injects it, so the page
-   never waits on it and no-JS, slow-network and reduced-motion visitors simply
-   keep the still plate -- which is the whole picture, minus its movement.
+   untouched source: 41.6dB on desktop, 43.5dB on the portrait plate.
    ============================================================ */
 
 .sky-live {
@@ -333,19 +392,20 @@ body::before {
   z-index: -2;      /* over the plate at -3, under every bit of content */
   pointer-events: none;
   opacity: 0;
-  transition: opacity 1.2s ease;
 }
 
-/* Not 1. The veil that keeps text readable is painted into the plate, under
-   this layer, so anything drawn here would otherwise arrive at full strength
-   over a backdrop that has been dimmed to 38% -- the angel brighter than the
-   sky it stands in, and brighter than it was when the whole drawing was one
-   flat image. Matching the overlay's alpha to what the veil leaves through
-   puts the ink back at the weight it had before the split. */
+/* Full strength, because the veil is above this layer rather than beneath it.
+   The overlay's own ink is as opaque as it was in the flat image, so what it
+   hides it still hides and what it does not still shows through -- and the
+   veil then dims the two together exactly as it dimmed the one.
+
+   Deliberately not a fade. The plate swaps to its stripped twin in the same
+   step, so a transition here would show the sun, the compass and the planets
+   dropping out of the picture and easing back in over a second. Both halves
+   change on one frame instead, and the join is invisible. */
 .sky-live.is-ready {
-  opacity: calc(1 - var(--veil));
+  opacity: 1;
 }
-
 
 .sky-live svg {
   display: block;
@@ -353,29 +413,43 @@ body::before {
   height: 100%;
 }
 
-/* Each group turns about a point the brief gives in viewBox units, so the
-   transforms have to be read in that space rather than in CSS pixels. */
+/* Every group that turns does so about a point in viewBox units, not in CSS
+   pixels, so each one needs its box read from the viewBox. The brief fixes the
+   five pivots below by hand -- a wing turns at the shoulder, which is nowhere
+   near the middle of a wing. The rest turn about their own centre, which sky.js
+   measures with getBBox() and writes inline, so one rule serves both viewBoxes
+   instead of two tables of coordinates that could drift apart. */
+.sky-live [id="sky-arcs"],
+.sky-live [id="sun"],
+.sky-live [id="compass"],
 .sky-live [id="orrery"],
 .sky-live [id="wing-left"],
 .sky-live [id="wing-right"],
 .sky-live [id="figure"],
-.sky-live [id="halo-ring"] {
+.sky-live [id="halo-ring"],
+.sky-live .ci-planet {
   transform-box: view-box;
 }
 
-/* Only the wings and the figure get a layer of their own: they are the large,
-   continuously moving groups. Promoting the rest would cost texture memory for
-   shapes that move once every few minutes. */
+/* Promoted to their own layer: the groups that are in motion on every frame.
+   The brief asks for the wings and the figure alone, which was right when six
+   layers moved and the rest was a photograph; with the whole picture live, a
+   rotating group that is not promoted re-rasterises its line work every frame
+   instead of being composited. The small or rarely-moving ones are left off --
+   a texture each for five planets that drift ten units is not worth it. */
 .sky-live [id="wing-left"],
 .sky-live [id="wing-right"],
-.sky-live [id="figure"] {
+.sky-live [id="figure"],
+.sky-live [id="orrery"],
+.sky-live [id="sky-arcs"],
+.sky-live [id="sun"] {
   will-change: transform;
 }
 
 /* 2. The orrery turns: one revolution every 240s about the emblem centre. */
 .sky-live [id="orrery"] {
   transform-origin: 1180px 560px;
-  animation: ci-orrery 240s linear infinite;
+  animation: ci-spin 240s linear infinite;
 }
 
 /* 3. The wings breathe, and 4. the angel floats with them, so the two share a
@@ -401,7 +475,7 @@ body::before {
   animation: ci-halo 4s ease-in-out infinite alternate;
 }
 
-@keyframes ci-orrery {
+@keyframes ci-spin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
@@ -429,9 +503,10 @@ body::before {
   to   { opacity: 1; }
 }
 
-/* 1. Stars twinkle. The script tags a sample of `sparkles` with one of these
-   classes and a random delay, rather than the whole group, so the dense
-   `starfield` underneath is left alone as the brief asks. */
+/* 1. Stars twinkle. The script tags a sample of `sparkles` and all of the
+   filled star points in `constellations` with this class and a random delay,
+   rather than whole groups, so the dense `starfield` underneath -- which is in
+   the plate and cannot move -- is left alone as the brief asks. */
 .sky-live .ci-tw {
   animation-name: ci-twinkle;
   animation-iteration-count: infinite;
@@ -475,8 +550,82 @@ body::before {
   99.5%, 100% { opacity: 1; }
 }
 
-/* The mobile plate is a different drawing on a different viewBox, so its
-   pivots differ. Everything else about the motion is the same. */
+/* ------------------------------------------------------------
+   The rest of the sky, which used to be a photograph
+
+   These layers were static because they were baked into the plate, not because
+   the design wanted them still -- and one thing turning in a frame where
+   nothing else does reads as a fault rather than as motion. Each one now moves
+   on its own terms: what spins, spins; what hangs in space, drifts.
+
+   All of it is slower than the eye tracks, per the brief: nothing here should
+   pull attention off the page.
+   ------------------------------------------------------------ */
+
+/* The arcs sway rather than turn. They are drawn across the whole frame, so a
+   rotation large enough to see would swing their ends through the corners;
+   three degrees about the middle moves them without ever showing where they
+   stop. Symmetric about zero, so the rest position is the drawing as drawn. */
+.sky-live [id="sky-arcs"] {
+  animation: ci-sway 90s ease-in-out infinite alternate;
+}
+
+@keyframes ci-sway {
+  from { transform: rotate(-1.5deg); }
+  to   { transform: rotate(1.5deg); }
+}
+
+/* The sun turns on its own axis: 140 drawn rays, so the turn is legible at a
+   fifth of the orrery's speed. */
+.sky-live [id="sun"] {
+  animation: ci-spin 300s linear infinite;
+}
+
+/* The compass swings like a needle settling rather than turning like a wheel --
+   a compass rose that span would be a weathervane. */
+.sky-live [id="compass"] {
+  animation: ci-swing 30s ease-in-out infinite alternate;
+}
+
+@keyframes ci-swing {
+  from { transform: rotate(-3deg); }
+  to   { transform: rotate(3deg); }
+}
+
+/* The planets drift, and tilt very slightly as they go. Deliberately not a
+   spin: one of the five is ringed, and turning it about its centre would swing
+   the ring plane through the sphere, which is not what a planet does. A drift
+   distorts nothing, whatever a planet is drawn as.
+
+   Each gets its own amplitude, period and phase from the script; these are the
+   values that apply if it never runs, which make the animation a no-op rather
+   than an error -- an unresolved var() would invalidate the whole transform. */
+.sky-live .ci-planet {
+  --dx: 0px;
+  --dy: 0px;
+  --rot: 0deg;
+  animation-name: ci-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+/* Symmetric about the drawn position, so the middle of the cycle is where the
+   source put it and the excursion either side is half the amplitude. */
+@keyframes ci-drift {
+  from {
+    transform:
+      translate(calc(var(--dx) * -1), calc(var(--dy) * -1))
+      rotate(calc(var(--rot) * -1));
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+  }
+}
+
+/* The mobile drawing is a different composition on a different viewBox, so its
+   pivots differ. Everything else about the motion is the same, and every pivot
+   the script measures is already in the right space. */
 @media (max-width: 600px) {
   .sky-live [id="orrery"] { transform-origin: 322px 720px; }
   .sky-live [id="wing-right"] { transform-origin: 342px 702px; }
@@ -500,17 +649,30 @@ body::before {
   animation-play-state: paused;
 }
 
-/* Reduced motion gets the picture without the movement. The overlay stays and
-   its animations come off, rather than the overlay being hidden: the angel,
-   the wings and the orrery live here now, so hiding it would leave a sky with
-   nothing in it. "Static image only, no overlay animation" is served by
-   stopping the motion, not by dropping the subject. */
+/* Motion off, by the visitor's own system setting. The overlay is only fetched
+   when motion is on, so in the ordinary case there is nothing here to stop and
+   the still plate is the whole picture; this covers the visitor who turns the
+   switch on and has reduced motion set as well, who gets the drawing live but
+   not moving.
+
+   Only `animation` is reset, never `transform`. A blanket `transform: none`
+   here would not just stop the motion -- the CSS property overrides the SVG
+   presentation attribute, so it would also wipe the drawing's own transforms:
+   the 76 that place the milky way, the 13 that place the planets, the one that
+   puts the compass at its corner, and the `scale(-1 1)` that makes the left
+   wing a mirror of the right. The picture would come apart at the exact
+   setting that is meant to leave it alone. */
 @media (prefers-reduced-motion: reduce) {
   .sky-live,
   .sky-live * {
     animation: none !important;
-    transform: none !important;
   }
+}
+
+/* The same, by the switch in the settings menu. */
+html.perf-lite .sky-live,
+html.perf-lite .sky-live * {
+  animation: none !important;
 }
 
 

@@ -1,25 +1,29 @@
 // ---------------------------------------------------------------------------
 // The living backdrop
 //
-// The page's backdrop is one drawing split in two. Everything that never moves
-// is a flat AVIF behind the page (see `body::before` in style.css). The six
-// layers that do move -- the orrery, both wings, the figure, the falling
-// feathers and the sparkles -- are kept as vector and fetched here, then laid
-// over that image on the same viewBox so the two halves line up.
+// The page's backdrop is one drawing kept in two halves. The plate behind the
+// page (see `body::before` in style.css) is a flat image; the overlay this file
+// fetches is the same drawing's top layers as live vector, laid over it on the
+// same viewBox so the two line up.
 //
-// It is fetched rather than inlined so the HTML stays small and the page never
-// waits on it: first paint is the flat plate, which is the whole picture minus
-// its movement. If this file never runs, or the fetch fails, or the visitor has
-// no JavaScript, that plate is simply what they keep.
+// Which half the plate shows depends on whether the overlay is up. By default
+// it is the WHOLE picture, so a visitor who never turns motion on -- which is
+// everybody, until they do -- downloads one image and nothing else, and a
+// failed fetch or no JavaScript at all leaves the backdrop complete. When the
+// overlay goes in, `sky-split` goes on <html> in the same step and the plate
+// becomes the same sky with the overlay's layers taken out of it, so nothing is
+// ever drawn twice.
 //
 // Which parts move, and how fast, is the design's call and lives in style.css.
-// This file only decides *which elements* carry the per-element animations --
-// the ones that need a different delay each, which cannot be written as a
-// static rule -- and when the whole thing should stop.
+// This file decides only what CSS cannot: which elements carry the per-element
+// animations -- the ones needing a different delay or amplitude each -- where
+// the groups that turn about their own middle have that middle, and when the
+// whole thing should load, stop or go away.
 // ---------------------------------------------------------------------------
 (function () {
   "use strict";
 
+  var html = document.documentElement;
   var host = document.querySelector(".sky-live");
   if (!host || !window.fetch || !window.DOMParser) return;
 
@@ -30,16 +34,26 @@
   };
 
   var mq = window.matchMedia(MOBILE);
-  var loaded = null; // which variant is in the DOM
+  var loaded = null;  // which variant is in the DOM
   var pending = null; // which variant is being fetched
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
   }
 
+  function motionWanted() {
+    // The switch is stored as the reduced-effects flag, which the inline script
+    // in <head> has already put on <html> before anything painted. Reading the
+    // class rather than storage keeps one source of truth.
+    return !html.classList.contains("perf-lite");
+  }
+
+  // --- per-element animation setup --------------------------------------
+  // Everything below runs once, on the overlay as parsed, before it is shown.
+
   // The brief asks for a sample of `sparkles`, not all of it, and explicitly
-  // not the thousands of circles in `starfield` -- which is why starfield is
-  // baked into the flat plate and never reaches this file at all.
+  // not the thousands of circles in `starfield` -- which is why starfield stays
+  // in the plate and never reaches this file at all.
   function animateSparkles(svg) {
     var sparks = svg.querySelectorAll('[id="sparkles"] use');
     var wanted = Math.min(sparks.length, 48);
@@ -49,11 +63,27 @@
     for (var i = 0; i < wanted; i++) {
       var el = sparks[Math.floor(i * stride)];
       if (!el || el.classList.contains("ci-tw")) continue;
-      el.classList.add("ci-tw");
-      el.style.animationDuration = rand(3, 7).toFixed(2) + "s";
-      el.style.animationDelay = (-rand(0, 7)).toFixed(2) + "s";
+      twinkle(el, 3, 7);
     }
-    return wanted;
+  }
+
+  // The constellations' own star points, which are the filled circles and the
+  // star glyphs. Their companion rings are `fill="none"` and carry an opacity
+  // of their own, which a twinkle would overwrite, so they are left out.
+  function animateConstellations(svg) {
+    var g = svg.querySelector('[id="constellations"]');
+    if (!g) return;
+    var marks = g.querySelectorAll("circle, use");
+    for (var i = 0; i < marks.length; i++) {
+      if ((marks[i].getAttribute("fill") || "") === "none") continue;
+      twinkle(marks[i], 4, 9);
+    }
+  }
+
+  function twinkle(el, min, max) {
+    el.classList.add("ci-tw");
+    el.style.animationDuration = rand(min, max).toFixed(2) + "s";
+    el.style.animationDelay = (-rand(0, max)).toFixed(2) + "s";
   }
 
   // Each feather falls on its own clock, and the negative delay starts them
@@ -66,16 +96,14 @@
       feathers[i].style.animationDuration = dur.toFixed(2) + "s";
       feathers[i].style.animationDelay = (-rand(0, dur)).toFixed(2) + "s";
     }
-    return feathers.length;
   }
 
-  // The two eye lights are the only small ellipses in `figure`: the other
-  // three belong to `halo-ring` and are an order of magnitude wider, so the
-  // radius separates them without depending on document order.
+  // The two eye lights are the only small ellipses in `figure`: the other three
+  // belong to `halo-ring` and are an order of magnitude wider, so the radius
+  // separates them without depending on document order.
   function animateEyes(svg) {
     var halo = svg.querySelector('[id="halo-ring"]');
     var all = svg.querySelectorAll('[id="figure"] ellipse');
-    var found = 0;
     for (var i = 0; i < all.length; i++) {
       var e = all[i];
       if (halo && halo.contains(e)) continue;
@@ -83,68 +111,198 @@
       e.classList.add("ci-eye");
       // One shared clock, so the two eyes blink together as a pair.
       e.style.animationDuration = "9.5s";
-      found++;
     }
-    return found;
   }
+
+  // getBBox reads the element's own geometry in viewBox units, which is the
+  // space `transform-box: view-box` puts the origin in -- so the measurement
+  // and the property agree without converting anything, and one pass serves
+  // both the landscape and the portrait drawing.
+  function centre(el) {
+    try {
+      var b = el.getBBox();
+      if (!b || !b.width || !b.height) return null;
+      return (b.x + b.width / 2) + "px " + (b.y + b.height / 2) + "px";
+    } catch (err) {
+      return null; // not rendered, or an empty group: leave the CSS default
+    }
+  }
+
+  function pivotOwnCentre(svg, id) {
+    var el = svg.querySelector('[id="' + id + '"]');
+    if (!el) return;
+    var o = centre(el);
+    if (o) el.style.transformOrigin = o;
+  }
+
+  // The arcs sway about the middle of the drawing rather than about their own
+  // bounding box: they are a set of sweeps across the whole sky, and their box
+  // is lopsided, so turning them about its centre would slide them sideways.
+  function pivotArcs(svg) {
+    var el = svg.querySelector('[id="sky-arcs"]');
+    if (!el) return;
+    var vb = (svg.getAttribute("viewBox") || "").split(/[\s,]+/);
+    if (vb.length !== 4) return;
+    var cx = parseFloat(vb[0]) + parseFloat(vb[2]) / 2;
+    var cy = parseFloat(vb[1]) + parseFloat(vb[3]) / 2;
+    if (isNaN(cx) || isNaN(cy)) return;
+    el.style.transformOrigin = cx + "px " + cy + "px";
+  }
+
+  // Five planets, each drifting on its own clock so they never line up. The
+  // amplitudes are in viewBox units: ten of them is about half a degree of the
+  // frame, which is slow enough to ignore and large enough to notice.
+  var PLANETS = [
+    { dx:  7, dy: -5, rot:  1.6, dur: 19 },
+    { dx: -6, dy:  6, rot: -2.2, dur: 23 },
+    { dx:  5, dy:  7, rot:  2.4, dur: 27 },
+    { dx: -8, dy: -4, rot:  1.8, dur: 31 },
+    { dx:  6, dy: -7, rot: -1.5, dur: 34 }
+  ];
+
+  function animatePlanets(svg) {
+    var g = svg.querySelector('[id="planets"]');
+    if (!g) return;
+    var kids = g.children;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      var p = PLANETS[i % PLANETS.length];
+      el.classList.add("ci-planet");
+      var o = centre(el);
+      if (o) el.style.transformOrigin = o;
+      el.style.setProperty("--dx", p.dx + "px");
+      el.style.setProperty("--dy", p.dy + "px");
+      el.style.setProperty("--rot", p.rot + "deg");
+      el.style.animationDuration = p.dur + "s";
+      // Negative, so each starts somewhere in its cycle instead of all five
+      // setting off from the same corner together.
+      el.style.animationDelay = (-(p.dur * (i / kids.length))).toFixed(2) + "s";
+    }
+  }
+
+  // --- the stripped plate -----------------------------------------------
+
+  // Warm the plate that `sky-split` is about to ask for, so the swap lands on
+  // an image the browser already holds. Without this, body::before has nothing
+  // to paint for a frame or two and the sky drops to flat black behind an
+  // overlay that is already drawn.
+  //
+  // This mirrors what the image-set() in the stylesheet will choose: AVIF where
+  // it decodes, and the 2x file above 1dppx. If the guess is ever wrong the
+  // only cost is that one file was warmed and another is fetched, which is the
+  // flash this avoids -- never a broken image.
+  function warmPlate() {
+    var mobile = mq.matches;
+    var base = mobile ? "/celestial-sky-mobile" : "/celestial-sky-desktop";
+    var avif = base + (!mobile && window.devicePixelRatio > 1 ? "-2x" : "") + ".avif";
+
+    function decode(url) {
+      var img = new Image();
+      img.src = url;
+      return img.decode ? img.decode() : Promise.resolve();
+    }
+
+    return decode(avif)["catch"](function () {
+      return decode(base + ".jpg");
+    })["catch"](function () {
+      /* Neither decoded: go ahead anyway. A plate that will not load is the
+         same problem whether or not we waited for it. */
+    });
+  }
+
+  // --- load, show, remove -------------------------------------------------
 
   function load(variant) {
     if (loaded === variant || pending === variant) return;
     pending = variant;
 
-    fetch(SOURCES[variant], { credentials: "omit" })
+    var svgText = fetch(SOURCES[variant], { credentials: "omit" })
       .then(function (r) {
         if (!r.ok) throw new Error("overlay " + r.status);
         return r.text();
-      })
-      .then(function (text) {
+      });
+
+    Promise.all([svgText, warmPlate()])
+      .then(function (both) {
+        if (pending !== variant || !motionWanted()) return;
+
         // Parsed as a document rather than assigned through innerHTML: this is
         // our own asset, but parsing it as SVG keeps it data either way.
-        var doc = new DOMParser().parseFromString(text, "image/svg+xml");
+        var doc = new DOMParser().parseFromString(both[0], "image/svg+xml");
         var svg = doc.documentElement;
         if (!svg || svg.nodeName.toLowerCase() !== "svg") throw new Error("not an svg");
-        if (pending !== variant) return; // the viewport changed while fetching
 
         var node = document.importNode(svg, true);
         node.setAttribute("aria-hidden", "true");
         node.setAttribute("focusable", "false");
 
         animateSparkles(node);
+        animateConstellations(node);
         animateFeathers(node);
         animateEyes(node);
 
+        // The overlay goes in while the host is still at opacity 0 and the
+        // plate is still the whole picture, so none of this is on screen yet.
+        // getBBox needs it rendered, which is why the pivots come after.
         host.textContent = "";
         host.appendChild(node);
+
+        pivotOwnCentre(node, "sun");
+        pivotOwnCentre(node, "compass");
+        pivotArcs(node);
+        animatePlanets(node);
+
         loaded = variant;
         pending = null;
-
-        // A separate task, so the fade runs rather than being collapsed into
-        // the same style recalculation that inserted the node. Deliberately a
-        // timeout and not requestAnimationFrame: rAF does not fire while the
-        // page is unpainted -- a tab opened in the background, a hidden
-        // window -- which would leave the overlay at opacity 0 and the sky
-        // empty until the visitor happened to look at it.
-        setTimeout(function () {
-          host.classList.add("is-ready");
-        }, 32);
+        reveal();
       })
-      .catch(function () {
-        // The flat plate is already a complete picture, so there is nothing to
-        // fall back to and nothing worth telling the visitor.
+      ["catch"](function () {
+        // The full plate is still what is painted, so there is nothing to fall
+        // back to and nothing worth telling the visitor.
         if (pending === variant) pending = null;
       });
+  }
+
+  // Both halves change on one frame: the class that strips the plate and the
+  // one that shows the overlay are set in the same task, so the style
+  // recalculation that follows sees both. There is no frame in which the sun
+  // and the planets have been taken out of the image and not yet drawn back.
+  function reveal() {
+    html.classList.add("sky-split");
+    host.classList.add("is-ready");
+  }
+
+  // And the reverse, in the reverse order, for the same reason.
+  function teardown() {
+    html.classList.remove("sky-split");
+    host.classList.remove("is-ready");
+    host.textContent = "";
+    loaded = null;
+    pending = null;
   }
 
   function pick() {
     return mq.matches ? "mobile" : "desktop";
   }
 
-  load(pick());
+  function sync() {
+    if (motionWanted()) load(pick());
+    else if (loaded || pending) teardown();
+  }
+
+  // The settings switch calls this. Everything else about the preference --
+  // storing it, and putting the class on <html> before first paint -- belongs
+  // to script.js and the inline head script, which run whether or not the
+  // overlay ever loads.
+  window.CelestialSky = { sync: sync };
+
+  sync();
 
   // The two drawings have different viewBoxes and different pivot points, so
   // crossing the breakpoint means fetching the other one rather than restyling
   // this one.
   var onChange = function () {
+    if (!motionWanted()) return;
     var next = pick();
     if (next !== loaded) load(next);
   };

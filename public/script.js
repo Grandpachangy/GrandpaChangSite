@@ -4,6 +4,63 @@ const LIVE_POLL_MS = 60 * 1000;
 const parentHost = window.location.hostname || "localhost";
 
 // ---------------------------------------------------------------------------
+// Rendering tier
+//
+// The animated backdrop ships off. It is a live drawing -- some four thousand
+// SVG elements over the plate, a dozen of its groups turning, drifting or
+// twinkling at once -- and that is worth having only if you want it, so the
+// still plate is simply what everyone gets and the settings panel turns the
+// drawing on.
+//
+// `perf-lite` is the flag for "still", and the inline script in <head> has
+// already put it on <html> before the first paint; this file only records what
+// future visits should do and tells sky.js when the answer changes.
+// ---------------------------------------------------------------------------
+// An explicit choice, kept forever. Absent means "use the default".
+const PERF_CHOICE_KEY = "perf:choice";
+
+const perfParam = new URLSearchParams(location.search).get("lite");
+
+function isPerfLite() {
+  return document.documentElement.classList.contains("perf-lite");
+}
+
+function setPerfLite(on) {
+  document.documentElement.classList.toggle("perf-lite", on);
+  // The switch is inverted against this flag: it offers the animated
+  // background, which is precisely what the still tier takes away.
+  const toggle = document.getElementById("effects-toggle");
+  if (toggle) toggle.checked = !on;
+  // sky.js owns the overlay itself -- fetching it, or taking it out again and
+  // putting the whole picture back into the plate. It reads the class, so this
+  // has to come after the toggle above.
+  if (window.CelestialSky) window.CelestialSky.sync();
+}
+
+// The class itself is applied by the inline script in <head>, before anything
+// paints; this only records what future visits should do. ?lite=auto clears the
+// choice, which returns the visitor to the still default.
+(function persistPerfChoice() {
+  try {
+    if (perfParam === "1" || perfParam === "0") {
+      localStorage.setItem(PERF_CHOICE_KEY, perfParam);
+    } else if (perfParam === "auto") {
+      localStorage.removeItem(PERF_CHOICE_KEY);
+    }
+  } catch (err) {
+    /* Without storage the choice simply lasts for this page view. */
+  }
+})();
+
+function readPerfChoice() {
+  try {
+    return localStorage.getItem(PERF_CHOICE_KEY);
+  } catch (err) {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Consent for third-party embeds
 //
 // The player, the chat and the side stream are iframes served by itzon.tv and
@@ -1234,6 +1291,43 @@ for (const menu of menus) {
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-menu]")) closeAllMenus();
 });
+
+// ---------------------------------------------------------------------------
+// Display settings
+//
+// The switch offers the animated background, which is the inverse of the
+// perf-lite flag: checked means the drawing is live, unchecked means the still
+// default. Framed this way round because still is what everyone already has,
+// so the only action worth offering is switching the motion on.
+// ---------------------------------------------------------------------------
+const effectsToggle = document.getElementById("effects-toggle");
+const effectsState = document.getElementById("effects-state");
+
+function describeEffectsState() {
+  if (!effectsState) return;
+  // Only the state; the hint above the switch already says what it does, and
+  // repeating it reads as noise.
+  effectsState.textContent =
+    readPerfChoice() === null ? "Off by default." : "Saved for this browser.";
+}
+
+if (effectsToggle) {
+  effectsToggle.checked = !isPerfLite();
+  describeEffectsState();
+
+  effectsToggle.addEventListener("change", () => {
+    const wantsAnimation = effectsToggle.checked;
+    setPerfLite(!wantsAnimation);
+    try {
+      // Recorded so the inline head script can apply it before the first
+      // paint on the next visit, rather than this one flipping it after.
+      localStorage.setItem(PERF_CHOICE_KEY, wantsAnimation ? "0" : "1");
+    } catch (err) {
+      /* Without storage the choice lasts for this page view only. */
+    }
+    describeEffectsState();
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Accounts panel

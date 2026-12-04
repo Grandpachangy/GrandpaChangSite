@@ -8,3 +8,4 @@ image-*.png
 
 # Finder view settings. macOS writes one into every folder it opens.
 .DS_Store
+celestial-ink/public/

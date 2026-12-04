@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="perf-lite">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,33 @@
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/jost-latin.woff2" crossorigin />
   <link rel="stylesheet" href="/style.css" />
+  <!-- Runs before the body parses. Marks that scripting is available, so the
+       scroll-reveal states only hide content we can actually reveal again, and
+       settles the backdrop here rather than in script.js at the end of the
+       body -- by then the plate has already been chosen and painted once, and
+       swapping it afterwards is the flash this avoids.
+
+       Still is the default: the animated backdrop is a live drawing of some
+       four thousand elements running behind the page, which is worth having
+       only if you want it. Only an explicit choice, made in the settings panel
+       or with ?lite=, turns it on, and that choice is what is stored. -->
+  <script>
+    document.documentElement.className += " js";
+    var lite = true;
+    try {
+      var p = new URLSearchParams(location.search).get("lite");
+      if (p === "1" || p === "0") {
+        lite = p === "1";
+      } else if (p !== "auto") {
+        var choice = localStorage.getItem("perf:choice");
+        if (choice !== null) lite = choice === "1";
+      }
+    } catch (e) {
+      /* No storage, or a malformed value: the still default stands, which is
+         the safe way to fail. */
+    }
+    if (lite) document.documentElement.className += " perf-lite";
+  </script>
 </head>
 <body>
   <!-- The moving half of the backdrop; see index.html. -->
