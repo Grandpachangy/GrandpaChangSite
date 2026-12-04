@@ -383,7 +383,11 @@ body::after {
    deliberate, since a smooth slide would look like the whole page sliding. */
 .grain {
   position: fixed;
-  inset: -50px;
+  /* The overhang has to exceed the largest shift in `grain-shift`, which is why
+     that keyframe moves in px and not in percentages: a percentage there
+     resolves against this layer's own width, so -6% was 92px against 50px of
+     overhang and tore a bare strip open along the edge on every step. */
+  inset: -80px;
   z-index: -1;  /* grain last, over both, as film grain sits on the print */
   pointer-events: none;
   opacity: 0.08;
@@ -395,13 +399,13 @@ body::after {
 
 @keyframes grain-shift {
   0%   { transform: translate3d(0, 0, 0); }
-  12%  { transform: translate3d(-6%, 3%, 0); }
-  25%  { transform: translate3d(4%, -5%, 0); }
-  37%  { transform: translate3d(-3%, -4%, 0); }
-  50%  { transform: translate3d(5%, 4%, 0); }
-  62%  { transform: translate3d(-5%, 2%, 0); }
-  75%  { transform: translate3d(3%, 5%, 0); }
-  87%  { transform: translate3d(-4%, -3%, 0); }
+  12%  { transform: translate3d(-23px, 11px, 0); }
+  25%  { transform: translate3d(17px, -19px, 0); }
+  37%  { transform: translate3d(-11px, -15px, 0); }
+  50%  { transform: translate3d(21px, 16px, 0); }
+  62%  { transform: translate3d(-19px, 8px, 0); }
+  75%  { transform: translate3d(13px, 22px, 0); }
+  87%  { transform: translate3d(-16px, -12px, 0); }
 }
 
 /* Reduced motion keeps all three layers -- they are part of the theme, not
