@@ -4,64 +4,6 @@ const LIVE_POLL_MS = 60 * 1000;
 const parentHost = window.location.hostname || "localhost";
 
 // ---------------------------------------------------------------------------
-// Rendering tier
-//
-// Reduced effects are the default. The full scene animates about seven and a
-// half viewports of surface continuously, which a GPU composites for almost
-// nothing and a CPU cannot: with hardware acceleration off that works out
-// around 500 megapixels a second, several times what a software rasteriser
-// delivers. Rather than try to spot those machines, the cheap tier is simply
-// what everyone gets, and the settings panel turns the full scene on.
-//
-// This replaced a detector that measured frame pacing and the WebGL renderer
-// name. It caught software rasterisers reliably but not merely weak GPUs,
-// where the main thread stays idle and the frames still arrive late. With the
-// safe tier as the default there is nothing left for it to decide.
-// ---------------------------------------------------------------------------
-// An explicit choice, kept forever. Absent means "use the default".
-const PERF_CHOICE_KEY = "perf:choice";
-
-const perfParam = new URLSearchParams(location.search).get("lite");
-
-function isPerfLite() {
-  return document.documentElement.classList.contains("perf-lite");
-}
-
-function setPerfLite(on) {
-  document.documentElement.classList.toggle("perf-lite", on);
-  // The switch is inverted against this flag: it offers the animated
-  // background, which is precisely what the reduced tier takes away.
-  const toggle = document.getElementById("effects-toggle");
-  if (toggle) toggle.checked = !on;
-  // Switching the tier on stops the scroll handler writing parallax offsets,
-  // which would leave the layers frozen at their last position.
-  if (on) clearParallax();
-}
-
-function readPerfChoice() {
-  try {
-    return localStorage.getItem(PERF_CHOICE_KEY);
-  } catch (err) {
-    return null;
-  }
-}
-
-// The class itself is applied by the inline script in <head>, before anything
-// paints; this only records what future visits should do. ?lite=auto clears the
-// choice, which returns the visitor to the reduced default.
-(function persistPerfChoice() {
-  try {
-    if (perfParam === "1" || perfParam === "0") {
-      localStorage.setItem(PERF_CHOICE_KEY, perfParam);
-    } else if (perfParam === "auto") {
-      localStorage.removeItem(PERF_CHOICE_KEY);
-    }
-  } catch (err) {
-    /* Without storage the choice simply lasts for this page view. */
-  }
-})();
-
-// ---------------------------------------------------------------------------
 // Consent for third-party embeds
 //
 // The player, the chat and the side stream are iframes served by itzon.tv and
@@ -1172,7 +1114,7 @@ function renderIdle() {
 }
 
 // ---------------------------------------------------------------------------
-// Motion: scroll reveal, backdrop parallax, scroll progress, click rings.
+// Motion: scroll reveal, scroll progress, click rings.
 // All of it is decorative, so every piece degrades to "no movement" rather
 // than to "no content" -- and the whole block is skipped for visitors who
 // have asked for reduced motion.
@@ -1201,14 +1143,9 @@ if ("IntersectionObserver" in window) {
 
 // Scroll-driven work, batched into one rAF pass so several listeners can't
 // each force their own layout read on the same frame.
-const parallaxLayers = Array.from(document.querySelectorAll("[data-parallax]")).map(
-  (el) => ({ el, factor: parseFloat(el.dataset.parallax) || 0 })
-);
 const scrollProgress = document.getElementById("scroll-progress");
 const siteHeader = document.getElementById("site-header");
 
-// Keeps distant layers from wandering far off screen on a long page.
-const PARALLAX_LIMIT_PX = 180;
 let scrollTicking = false;
 
 function onScrollFrame() {
@@ -1222,25 +1159,6 @@ function onScrollFrame() {
   }
 
   if (siteHeader) siteHeader.classList.toggle("is-stuck", y > 8);
-
-  // Parallax moves full-viewport layers on every scroll frame, which is the
-  // most expensive thing on the page without a GPU -- and it's the one effect
-  // that only exists while you're scrolling, exactly when the stutter shows.
-  if (!reducedMotion.matches && !isPerfLite()) {
-    for (const { el, factor } of parallaxLayers) {
-      const offset = Math.max(
-        -PARALLAX_LIMIT_PX,
-        Math.min(PARALLAX_LIMIT_PX, -y * factor)
-      );
-      el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
-    }
-  }
-}
-
-// Whatever offsets the layers were left holding have to be cleared, or they
-// stay frozen wherever the last scroll frame put them.
-function clearParallax() {
-  for (const { el } of parallaxLayers) el.style.transform = "";
 }
 
 function requestScrollFrame() {
@@ -1253,12 +1171,7 @@ window.addEventListener("scroll", requestScrollFrame, { passive: true });
 window.addEventListener("resize", requestScrollFrame, { passive: true });
 onScrollFrame();
 
-// Drop the parallax offsets if the preference is turned on mid-session,
-// otherwise the layers would freeze wherever they happened to be.
-reducedMotion.addEventListener("change", () => {
-  if (reducedMotion.matches) clearParallax();
-  requestScrollFrame();
-});
+reducedMotion.addEventListener("change", requestScrollFrame);
 
 // Click ring. Drawn in a fixed overlay rather than inside the clicked
 // element, so it works over any control without touching its layout.
@@ -1321,43 +1234,6 @@ for (const menu of menus) {
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-menu]")) closeAllMenus();
 });
-
-// ---------------------------------------------------------------------------
-// Display settings
-//
-// The switch offers the animated background, which is the inverse of the
-// perf-lite flag: checked means full effects, unchecked means the reduced
-// default. Framed this way round because reduced is what everyone already
-// has, so the only action worth offering is switching the scene on.
-// ---------------------------------------------------------------------------
-const effectsToggle = document.getElementById("effects-toggle");
-const effectsState = document.getElementById("effects-state");
-
-function describeEffectsState() {
-  if (!effectsState) return;
-  // Only the state; the hint above the switch already says what it does, and
-  // repeating it reads as noise.
-  effectsState.textContent =
-    readPerfChoice() === null ? "Off by default." : "Saved for this browser.";
-}
-
-if (effectsToggle) {
-  effectsToggle.checked = !isPerfLite();
-  describeEffectsState();
-
-  effectsToggle.addEventListener("change", () => {
-    const wantsAnimation = effectsToggle.checked;
-    setPerfLite(!wantsAnimation);
-    try {
-      // Recorded so the inline head script can apply it before the first
-      // paint on the next visit, rather than this one flipping it after.
-      localStorage.setItem(PERF_CHOICE_KEY, wantsAnimation ? "0" : "1");
-    } catch (err) {
-      /* Without storage the choice lasts for this page view only. */
-    }
-    describeEffectsState();
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Accounts panel

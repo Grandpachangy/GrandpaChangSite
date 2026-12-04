@@ -103,6 +103,19 @@
   --edge-hi: rgba(var(--orbit-rgb), 0.95);
   --glow: rgba(var(--violet-rgb), 0.2);
 
+  /* Opacity of the bg-coloured veil over the wallpaper.
+
+     Celestial Ink specifies 0.72. With the old animated scene removed the
+     wallpaper is the entire background rather than one layer among six, so it
+     is opened up to 0.62 -- the lowest value that still clears WCAG AA for
+     body text against the brightest thing in the image.
+
+     The Milky Way band peaks near white. Veiled at 0.62 that lands at rgb(100)
+     and ink text measures 5.24:1 over it; at 0.55 it would fall to 4.05:1 and
+     break. Most text sits on panels with their own backgrounds, so this is the
+     worst case, not the common one. */
+  --veil: 0.62;
+
   --font-display: Cinzel, "Cormorant SC", Georgia, serif;
   --font-sans: Jost, "Futura PT", "Avenir Next", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
@@ -187,577 +200,74 @@ html {
 }
 
 body {
-  /* The engraved chart itself, under a veil.
-
-     Celestial Ink is built around this image -- the hooded angel inside an
-     astrolabe ring, the Milky Way behind it -- so the theme is not really the
-     theme without it. Two layers, listed top-first as CSS wants them:
-
-       1. a flat veil of bg at the system's `veil` opacity (0.72), which is what
-          makes text readable over a field of stars without dimming the art into
-          mud. The spec asks for exactly this wherever words sit on the paper.
-       2. the wallpaper, covering, anchored top-centre so the emblem stays put
-          as the page grows rather than drifting.
-
-     The first background-image line is a plain JPEG for anything that cannot
-     parse image-set(); the second replaces it with AVIF where that is
-     understood, which is every current browser. 1920x1080 at AVIF q65 is 202KB
-     against the source's 8.4MB, and the feather barbs and astrolabe ticks
-     survive it intact. */
   background-color: var(--void);
-  background-image:
-    linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
-    url("/celestial-desktop.jpg");
-  background-image:
-    linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
-    image-set(
-      url("/celestial-desktop.avif") type("image/avif"),
-      url("/celestial-desktop.jpg") type("image/jpeg")
-    );
-  background-size: cover, cover;
-  background-position: center top, center top;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
   color: var(--moon);
   font-family: var(--font-sans);
   position: relative;
   overflow-x: hidden;
 }
 
-/* The portrait plate below 600px, as the system specifies. `fixed` comes off
-   with it: iOS Safari sizes a fixed background to the document rather than the
-   viewport, which on a long page scales a 2796px-tall image down to a smear. */
+/* The engraved chart itself, under a veil.
+
+   Celestial Ink is built around this image -- the hooded angel inside an
+   astrolabe ring, the Milky Way behind it -- so the theme is not really the
+   theme without it.
+
+   It lives on a fixed, viewport-sized layer rather than on `body`, because both
+   ways of painting it on the body are wrong on a long page. `background-
+   attachment: fixed` is the one iOS Safari mis-sizes against the document
+   instead of the viewport; `scroll` has the mirror-image fault everywhere, since
+   `cover` then measures against the body box -- the whole scroll height -- and
+   the plates are vignettes. The portrait one is near-black down its top eighth
+   (mean luma 7-22 of 255) and carries its light between 30% and 75% of its
+   height, so stretching it over the document buries every visitor's first screen
+   in the dead band. An element that is `fixed; inset: 0` is simply viewport-
+   sized, so `cover` measures the viewport on every browser, both faults gone.
+
+   Two layers, listed top-first as CSS wants them:
+     1. a flat veil of bg at the system's `veil` opacity, which is what makes
+        text readable over a field of stars without dimming the art into mud.
+        The spec asks for exactly this wherever words sit on the paper.
+     2. the wallpaper, covering and centred, so a crop at any window shape eats
+        the margins and leaves the emblem whole.
+
+   The first background-image line is a plain JPEG for anything that cannot parse
+   image-set(); the second replaces it with AVIF where that is understood, which
+   is every current browser. 1920x1080 at AVIF q65 is 202KB against the source's
+   8.4MB, and the feather barbs and astrolabe ticks survive it intact. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--void);
+  background-image:
+    linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
+    url("/celestial-desktop.jpg");
+  background-image:
+    linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
+    image-set(
+      url("/celestial-desktop.avif") type("image/avif"),
+      url("/celestial-desktop.jpg") type("image/jpeg")
+    );
+  background-size: cover, cover;
+  background-position: center center, center center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+/* The portrait plate below 600px, as the system specifies. */
 @media (max-width: 600px) {
-  body {
+  body::before {
     background-image:
-      linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+      linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
       url("/celestial-mobile.jpg");
     background-image:
-      linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+      linear-gradient(rgba(var(--void-rgb), var(--veil)), rgba(var(--void-rgb), var(--veil))),
       image-set(
         url("/celestial-mobile.avif") type("image/avif"),
         url("/celestial-mobile.jpg") type("image/jpeg")
       );
-    background-attachment: scroll, scroll;
-  }
-}
-
-/* ============================================================
-   Backdrop: moonlit storm
-   Every animated property here is transform or opacity, so the
-   compositor handles the scene without repainting the page.
-   ============================================================ */
-.sky {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-/* Parallax wrappers. JS writes transform here; the visual child keeps its
-   own CSS animation, so the two never fight over the same property. */
-.sky__layer {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
-
-/* This used to be three plain gradients under blur(40px), which meant
-   rasterising 2.25 viewports of blur before the first paint -- the single
-   biggest thing standing between a phone and its first frame.
-
-   The blur was not decorative-only: it both dimmed and spread the gradients,
-   so simply deleting it made the wash brighter and turned the lower-left lobe
-   into a visible blob. The stops below are tuned to land where the blurred
-   version did -- lower peak alpha, and a long three-stop falloff doing the
-   spreading that the filter used to do. Checked side by side against the
-   blurred original before it went in. */
-.sky__wash {
-  position: absolute;
-  inset: -25%;
-  background:
-    radial-gradient(closest-side circle at 72% 16%, rgba(var(--violet-soft-rgb), 0.13), rgba(var(--violet-soft-rgb), 0.07) 40%, rgba(var(--violet-soft-rgb), 0.02) 72%, transparent),
-    radial-gradient(closest-side circle at 22% 62%, rgba(var(--violet-rgb), 0.1), rgba(var(--violet-rgb), 0.05) 40%, rgba(var(--violet-rgb), 0.015) 72%, transparent),
-    radial-gradient(closest-side circle at 58% 88%, rgba(var(--magenta-rgb), 0.065), rgba(var(--magenta-rgb), 0.03) 40%, rgba(var(--magenta-rgb), 0.01) 72%, transparent);
-  animation: wash-drift 54s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes wash-drift {
-  from { transform: translate3d(-2%, -1%, 0) scale(1); }
-  to { transform: translate3d(2%, 2%, 0) scale(1.14); }
-}
-
-/* Slow swirl, echoing the vortex in the reference art. Kept very low
-   contrast so it reads as movement in the sky rather than a shape. */
-.sky__swirl {
-  position: absolute;
-  top: -30vh;
-  right: -20vw;
-  width: 90vw;
-  height: 90vw;
-  border-radius: 50%;
-  background:
-    conic-gradient(
-      from 0deg,
-      transparent 0deg,
-      rgba(var(--violet-rgb), 0.07) 40deg,
-      transparent 90deg,
-      rgba(var(--magenta-rgb), 0.05) 160deg,
-      transparent 220deg,
-      rgba(var(--violet-rgb), 0.06) 300deg,
-      transparent 360deg
-    );
-  filter: blur(40px);
-  animation: swirl 140s linear infinite;
-  will-change: transform;
-}
-
-@keyframes swirl {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* The swirl keeps its blur -- it's a conic gradient, so the blur is what turns
-   banded wedges into a haze, unlike the wash above. But 40px against an
-   element that's only 90vw across is proportionally enormous on a phone, and
-   blur cost climbs with radius. Half the radius reads the same at this size. */
-@media (max-width: 640px) {
-  .sky__swirl {
-    filter: blur(20px);
-  }
-}
-
-/* ---------- Stars ---------- */
-.stars {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  background-repeat: repeat;
-  will-change: transform;
-}
-
-.stars--far {
-  height: calc(100% + 300px);
-  background-size: 300px 300px;
-  background-image:
-    radial-gradient(1px 1px at 20% 30%, rgba(var(--moon-rgb), 0.5), transparent),
-    radial-gradient(1px 1px at 65% 15%, rgba(var(--violet-soft-rgb), 0.4), transparent),
-    radial-gradient(1px 1px at 40% 70%, rgba(var(--moon-rgb), 0.35), transparent),
-    radial-gradient(1px 1px at 88% 55%, rgba(var(--moon-rgb), 0.45), transparent),
-    radial-gradient(1px 1px at 10% 88%, rgba(var(--violet-soft-rgb), 0.35), transparent);
-  animation: drift-300 150s linear infinite, twinkle-soft 9s ease-in-out infinite alternate;
-}
-
-.stars--mid {
-  height: calc(100% + 400px);
-  background-size: 400px 400px;
-  background-image:
-    radial-gradient(1.4px 1.4px at 30% 20%, rgba(var(--moon-rgb), 0.7), transparent),
-    radial-gradient(1.2px 1.2px at 75% 45%, rgba(var(--magenta-rgb), 0.45), transparent),
-    radial-gradient(1.4px 1.4px at 15% 60%, rgba(var(--moon-rgb), 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 55% 85%, rgba(var(--violet-soft-rgb), 0.5), transparent),
-    radial-gradient(1.4px 1.4px at 92% 78%, rgba(var(--moon-rgb), 0.55), transparent);
-  animation: drift-400 95s linear infinite, twinkle-soft 6s ease-in-out infinite alternate;
-}
-
-.stars--near {
-  height: calc(100% + 500px);
-  background-size: 500px 500px;
-  background-image:
-    radial-gradient(2px 2px at 25% 35%, rgba(var(--moon-rgb), 0.9), transparent),
-    radial-gradient(1.8px 1.8px at 70% 12%, rgba(var(--violet-soft-rgb), 0.8), transparent),
-    radial-gradient(2px 2px at 45% 72%, rgba(var(--moon-rgb), 0.75), transparent),
-    radial-gradient(1.8px 1.8px at 90% 62%, rgba(var(--magenta-rgb), 0.6), transparent);
-  animation: drift-500 60s linear infinite, twinkle-bright 4.5s ease-in-out infinite alternate;
-}
-
-@keyframes drift-300 {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -300px, 0); }
-}
-
-@keyframes drift-400 {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -400px, 0); }
-}
-
-@keyframes drift-500 {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -500px, 0); }
-}
-
-@keyframes twinkle-soft {
-  from { opacity: 0.45; }
-  to { opacity: 0.8; }
-}
-
-@keyframes twinkle-bright {
-  from { opacity: 0.6; }
-  to { opacity: 1; }
-}
-
-/* ---------- Moon ---------- */
-.moon {
-  position: absolute;
-  /* High and hard right, so it rises behind the corner branch instead of
-     being swallowed by the player/chat panels below it. */
-  top: -2vh;
-  right: 3vw;
-  width: 170px;
-  height: 170px;
-  animation: moon-breathe 26s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes moon-breathe {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(0, -14px, 0) scale(1.03); }
-}
-
-.moon__corona {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 460px;
-  height: 460px;
-  margin: -230px 0 0 -230px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(var(--moon-rgb), 0.46) 0%,
-    rgba(var(--violet-soft-rgb), 0.22) 30%,
-    rgba(var(--violet-rgb), 0.09) 54%,
-    transparent 74%
-  );
-  animation: corona-pulse 11s ease-in-out infinite alternate;
-  will-change: opacity, transform;
-}
-
-@keyframes corona-pulse {
-  from { opacity: 0.75; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1.06); }
-}
-
-.moon__disc {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 62% 66%, rgba(var(--moon-dim-rgb), 0.28) 0%, transparent 12%),
-    radial-gradient(circle at 38% 34%, rgba(var(--moon-dim-rgb), 0.22) 0%, transparent 9%),
-    radial-gradient(circle at 55% 26%, rgba(var(--moon-dim-rgb), 0.18) 0%, transparent 7%),
-    radial-gradient(circle at 30% 62%, rgba(var(--moon-dim-rgb), 0.2) 0%, transparent 8%),
-    radial-gradient(circle at 42% 40%, var(--nova) 0%, var(--moon) 42%, var(--violet-soft) 78%, var(--violet) 100%);
-  box-shadow: 0 0 70px rgba(var(--moon-rgb), 0.42), 0 0 160px rgba(var(--violet-rgb), 0.28);
-}
-
-/* ---------- Cloudbanks ---------- */
-/* Each bank is wider than the viewport and eases back and forth, so the
-   churn never reveals an end of the path. */
-.clouds {
-  position: absolute;
-  left: -20%;
-  width: 140%;
-  will-change: transform;
-}
-
-.clouds path {
-  fill: currentColor;
-}
-
-/* Storm ceiling, flipped so the bumpy edge hangs downward. */
-.clouds--ceiling {
-  top: 0;
-  height: 26vh;
-  color: #26262d;
-  opacity: 0.8;
-  transform: scaleY(-1);
-  animation: churn-ceiling 78s ease-in-out infinite alternate;
-}
-
-@keyframes churn-ceiling {
-  from { transform: scaleY(-1) translate3d(-3%, 0, 0); }
-  to { transform: scaleY(-1) translate3d(3%, 0, 0); }
-}
-
-.clouds--far {
-  bottom: 0;
-  height: 32vh;
-  color: var(--plum-hi);
-  opacity: 0.62;
-  animation: churn-far 96s ease-in-out infinite alternate;
-}
-
-@keyframes churn-far {
-  from { transform: translate3d(3%, 0, 0); }
-  to { transform: translate3d(-3%, 0, 0); }
-}
-
-.clouds--near {
-  bottom: 0;
-  height: 24vh;
-  color: var(--plum);
-  opacity: 0.92;
-  animation: churn-near 64s ease-in-out infinite alternate;
-}
-
-@keyframes churn-near {
-  from { transform: translate3d(-4%, 0, 0); }
-  to { transform: translate3d(4%, 0, 0); }
-}
-
-/* ---------- Distant lightning ---------- */
-/* Sheet lightning rather than a drawn bolt: a wide magenta bloom that
-   flickers for a fraction of a long cycle, so it stays an accent. */
-.flash {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 40vh;
-  opacity: 0;
-  will-change: opacity;
-}
-
-.flash--a {
-  top: 0;
-  background: radial-gradient(ellipse at 68% 0%, rgba(var(--magenta-rgb), 0.5), rgba(var(--violet-rgb), 0.16) 42%, transparent 68%);
-  animation: sheet 31s linear infinite;
-}
-
-.flash--b {
-  top: 4vh;
-  background: radial-gradient(ellipse at 24% 0%, rgba(var(--violet-soft-rgb), 0.4), rgba(var(--violet-rgb), 0.12) 40%, transparent 66%);
-  animation: sheet 47s linear infinite 18s;
-}
-
-@keyframes sheet {
-  0%, 100% { opacity: 0; }
-  0.6% { opacity: 0.75; }
-  1.2% { opacity: 0.1; }
-  1.8% { opacity: 0.6; }
-  3.2% { opacity: 0; }
-}
-
-/* ---------- Drifting petals ---------- */
-.petals i {
-  position: absolute;
-  top: -6vh;
-  left: var(--x, 50vw);
-  width: 7px;
-  height: 9px;
-  border-radius: 60% 40% 55% 45%;
-  background: linear-gradient(140deg, var(--violet-soft), var(--magenta));
-  opacity: 0;
-  transform: scale(var(--s, 1));
-  animation: petal-fall var(--dur, 24s) linear var(--delay, 0s) infinite;
-  will-change: transform, opacity;
-}
-
-@keyframes petal-fall {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(var(--s, 1)); opacity: 0; }
-  8% { opacity: 0.55; }
-  85% { opacity: 0.4; }
-  100% { transform: translate3d(-13vw, 112vh, 0) rotate(420deg) scale(var(--s, 1)); opacity: 0; }
-}
-
-/* ---------- Corner branches ---------- */
-/* Ink silhouettes, faded out at their far end with a mask so they dissolve
-   into the sky instead of ending on a hard edge.
-   Each branch stacks two registered layers sharing one viewBox: the limbs,
-   and the blossoms that sit at their tips. Both rotate about the branch's
-   anchoring corner, but the blossoms swing wider and on a different cycle,
-   so the tips drift a couple of pixels against the wood they hang from --
-   which is what reads as a rustle, rather than the whole thing waving. */
-/* The mask and opacity live here, and both would force transform-style back
-   to flat -- so the 3D context is a separate wrapper inside. */
-.branch {
-  position: absolute;
-  opacity: 0.95;
-  perspective: 900px;
-}
-
-/* The actual 3D context. Layers sit at different depths, so swinging this on
-   rotateY parallaxes the blossoms against the wood behind them rather than
-   sliding a flat picture about. */
-.branch__depth {
-  position: absolute;
-  inset: 0;
-  transform-origin: inherit;
-  transform-style: preserve-3d;
-  animation: rustle-3d var(--rustle-dur, 15s) ease-in-out var(--rustle-delay, 0s) infinite;
-  will-change: transform;
-}
-
-.branch__rim,
-.branch__limbs,
-.branch__blossoms {
-  position: absolute;
-  inset: 0;
-  background-repeat: no-repeat;
-  background-size: contain;
-}
-
-.branch__limbs {
-  background-image: var(--limbs);
-  transform: translateZ(0);
-}
-
-/* Moonlight catching the branch. A copy of the limbs, tinted and nudged
-   toward the moon, sitting just behind the black ones -- so it survives only
-   along the moon-facing edge and reads as a lit rim rather than a glow. The
-   offset is the same for every branch, since they share one light source. */
-.branch__rim {
-  background: linear-gradient(205deg, rgba(var(--moon-rgb), 0.5), rgba(var(--violet-rgb), 0.2) 60%, transparent);
-  -webkit-mask-image: var(--limbs);
-  mask-image: var(--limbs);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  transform: translateZ(-1px) translate(1.2px, -1.2px);
-}
-
-/* The blossom SVG masks a violet wash rather than being painted flat black.
-   Black-on-near-black made the branches disappear, and the reference art has
-   lit blossoms on a dark tree anyway. */
-/* Blossoms stand well in front of the wood. The depth does two things at
-   once: perspective scales them fractionally larger, and any rotateY on the
-   wrapper slides them across the limbs behind. A radial highlight aimed at
-   the moon keeps them from reading as flat cut-outs. */
-.branch__blossoms {
-  background:
-    radial-gradient(circle at 68% 26%, rgba(255, 255, 255, 0.5), transparent 34%),
-    linear-gradient(150deg, var(--violet-soft), var(--magenta));
-  -webkit-mask-image: var(--blossoms);
-  mask-image: var(--blossoms);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  /* Explicitly inherits the pivot set on the parent branch, so the blossom
-     swing hinges at the same corner the limbs do. */
-  transform-origin: inherit;
-  animation: rustle-tips var(--tips-dur, 9s) ease-in-out var(--rustle-delay, 0s) infinite;
-  will-change: transform;
-}
-
-.branch--tl {
-  --limbs: url("/branch-tl-limbs.svg");
-  --blossoms: url("/branch-tl-blossoms.svg");
-  top: 0;
-  left: 0;
-  width: 300px;
-  height: 286px;
-  transform-origin: top left;
-  perspective-origin: top left;
-  --rustle-dur: 15s;
-  --tips-dur: 9s;
-  -webkit-mask-image: linear-gradient(to bottom right, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-  mask-image: linear-gradient(to bottom right, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-}
-
-
-.branch--tr {
-  --limbs: url("/branch-tr-limbs.svg");
-  --blossoms: url("/branch-tr-blossoms.svg");
-  top: 0;
-  right: 0;
-  width: 262px;
-  height: 240px;
-  transform-origin: top right;
-  perspective-origin: top right;
-  --rustle-dur: 18s;
-  --tips-dur: 11s;
-  --rustle-delay: -6s;
-  -webkit-mask-image: linear-gradient(to bottom left, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-  mask-image: linear-gradient(to bottom left, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-}
-
-
-.branch--bl {
-  --limbs: url("/branch-bl-limbs.svg");
-  --blossoms: url("/branch-bl-blossoms.svg");
-  bottom: 0;
-  left: 0;
-  width: 262px;
-  height: 277px;
-  transform-origin: bottom left;
-  perspective-origin: bottom left;
-  --rustle-dur: 13s;
-  --tips-dur: 8s;
-  --rustle-delay: -3s;
-  -webkit-mask-image: linear-gradient(to top right, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-  mask-image: linear-gradient(to top right, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-}
-
-
-.branch--br {
-  --limbs: url("/branch-br-limbs.svg");
-  --blossoms: url("/branch-br-blossoms.svg");
-  bottom: 0;
-  right: 0;
-  width: 234px;
-  height: 218px;
-  transform-origin: bottom right;
-  perspective-origin: bottom right;
-  --rustle-dur: 16s;
-  --tips-dur: 10s;
-  --rustle-delay: -9s;
-  -webkit-mask-image: linear-gradient(to top left, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-  mask-image: linear-gradient(to top left, #000 0%, #000 68%, rgba(0, 0, 0, 0.55) 90%, transparent 100%);
-}
-
-
-/* Irregular on purpose -- an even back-and-forth reads as a metronome, not
-   wind. The larger step near 63% is a gust. 0% and 100% match so it loops. */
-@keyframes rustle-3d {
-  0%, 100% { transform: rotateZ(-0.4deg) rotateY(-1.8deg) rotateX(0.5deg); }
-  14% { transform: rotateZ(0.22deg) rotateY(1.2deg) rotateX(-0.35deg); }
-  27% { transform: rotateZ(-0.16deg) rotateY(-0.7deg) rotateX(0.2deg); }
-  41% { transform: rotateZ(0.46deg) rotateY(2.2deg) rotateX(-0.55deg); }
-  55% { transform: rotateZ(-0.3deg) rotateY(-1.3deg) rotateX(0.4deg); }
-  63% { transform: rotateZ(1deg) rotateY(3.4deg) rotateX(-0.9deg); }
-  69% { transform: rotateZ(-0.42deg) rotateY(-1.5deg) rotateX(0.45deg); }
-  75% { transform: rotateZ(0.7deg) rotateY(2.4deg) rotateX(-0.6deg); }
-  86% { transform: rotateZ(-0.2deg) rotateY(-0.9deg) rotateX(0.3deg); }
-}
-
-/* translateZ is restated in every step: this animates `transform` wholesale,
-   so omitting it would flatten the blossoms back onto the limbs. */
-@keyframes rustle-tips {
-  0%, 100% { transform: translateZ(26px) rotate(0.5deg); }
-  17% { transform: translateZ(26px) rotate(-0.35deg); }
-  33% { transform: translateZ(26px) rotate(0.62deg); }
-  48% { transform: translateZ(26px) rotate(-0.5deg); }
-  61% { transform: translateZ(26px) rotate(0.9deg); }
-  72% { transform: translateZ(26px) rotate(-0.66deg); }
-  88% { transform: translateZ(26px) rotate(0.3deg); }
-}
-
-/* Darkens the page edges so content in the middle holds attention. */
-.vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 42%, transparent 46%, rgba(var(--void-rgb), 0.3) 80%, rgba(var(--void-rgb), 0.6) 100%);
-}
-
-@media (max-width: 700px) {
-  .moon {
-    width: 130px;
-    height: 130px;
-    right: 8vw;
-  }
-  .moon__corona {
-    width: 300px;
-    height: 300px;
-    margin: -150px 0 0 -150px;
-  }
-  .branch {
-    width: 180px;
-    height: 210px;
   }
 }
 
@@ -1320,11 +830,24 @@ main {
   line-height: 1.5;
 }
 
+/* A quiet line, but it sits on the bare plate rather than on a card. Over the
+   wallpaper's lit band the dim ink reads 2.26:1 and the link 4.31:1, both under
+   the 4.5:1 floor, so the text carries the surface with it as a pill. */
 .chat-help {
   margin: 0.6rem 0 0;
   text-align: right;
   font-size: 0.78rem;
   color: var(--moon-dim);
+}
+
+.chat-help__inner {
+  display: inline-block;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .chat-help a {
@@ -2052,10 +1575,19 @@ html:not(.js) h2::after {
 }
 
 /* ---------- VODs ---------- */
+/* Same reasoning as .chat-help: a status line on the bare plate, so it carries
+   its own surface rather than relying on whatever the wallpaper puts behind it. */
 .vods-status {
+  display: inline-block;
   color: var(--moon-dim);
   font-size: 0.9rem;
   margin-bottom: 1rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .vods-status.is-hidden,
@@ -2273,6 +1805,12 @@ html:not(.js) h2::after {
 }
 
 /* ---------- About ---------- */
+/* The only long-form prose on the front page, and the only block of it with no
+   card underneath. Its body copy is `moon-dim`, which reads 2.26:1 over the
+   wallpaper's lit band -- the palette cannot fix that, since clearing 4.5:1
+   against that patch would need an ink lighter than `moon` itself and would
+   collapse the dim/bright hierarchy. So the prose gets the surface, as the
+   cards elsewhere do. */
 .about-section {
   margin-top: 4rem;
   scroll-margin-top: 5rem;
@@ -2280,6 +1818,12 @@ html:not(.js) h2::after {
   grid-template-columns: 160px 1fr;
   gap: 2rem;
   align-items: center;
+  padding: 2rem 2.25rem;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .about__avatar {
@@ -2416,6 +1960,10 @@ html:not(.js) h2::after {
 .modal__scrim {
   position: absolute;
   inset: 0;
+  /* Its own value, not --veil. The dialog scrim happened to share 0.72 with
+     the wallpaper veil, but they answer to different things: this one hides
+     the page behind a dialog, and should not move when the wallpaper is
+     tuned. */
   background: rgba(var(--void-rgb), 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -2729,15 +2277,26 @@ html:not(.js) h2::after {
 }
 
 /* ---------- Footer ---------- */
+/* The footer sits at the foot of the plate with nothing behind it, so it takes a
+   scrim that deepens into the page end -- which both grounds the layout and
+   gives the small print a known background. The old `opacity: 0.7` comes off
+   with it: over the scrim the dim ink reads 6.99:1 at full strength and 3.91:1
+   at 0.7, so the fade was the one thing keeping this text under the floor. It
+   stays visually quiet on `moon-dim` alone. */
 .site-footer {
   text-align: center;
-  padding: 2rem 2.25rem;
+  padding: 3.5rem 2.25rem 2rem;
   /* Clear the docked cards in the bottom-left corner. --dock-h is published
      by the script and is 0px whenever nothing is docked. */
   padding-bottom: calc(2rem + var(--dock-h, 0px));
   color: var(--moon-dim);
   font-size: 0.75rem;
-  opacity: 0.7;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--void-rgb), 0) 0%,
+    rgba(var(--void-rgb), 0.9) 45%,
+    rgba(var(--void-rgb), 0.95) 100%
+  );
 }
 
 /* Sits below the disclaimer, separated by a hairline so the two lines read
@@ -2853,88 +2412,11 @@ html:not(.js) h2::after {
 .perf-lite .player-note { background: rgba(var(--deep-rgb), 0.96); }
 .perf-lite .vod-card__play { background: rgba(var(--deep-rgb), 0.8); }
 
-/* The swirl blurs a large area while being animated, which forces a fresh
-   rasterisation of that area in software. It keeps moving; it just stops
-   being blurred. Its conic stops interpolate on their own and sit at very low
-   alpha, so the banding this exposes is faint -- an acceptable trade in a tier
-   that exists for machines with no GPU at all.
-
-   .sky__wash used to be listed here too. It no longer carries a filter in any
-   tier: its gradients were retuned to produce the diffusion directly, so
-   there's nothing left for this rule to switch off. */
-.perf-lite .sky__swirl {
-  filter: none;
-}
-
-/* ---- The full-screen motion ----
-
-   This is where the frame budget actually goes. Measured in the opening
-   viewport, 34 elements animate across 7.59 viewports of surface. With a GPU
-   that is nearly free: the layers are textures and each frame is a re-blend.
-   Without one the CPU redraws that surface every frame -- roughly 500
-   megapixels a second at 60fps, several times what a software rasteriser can
-   deliver, which is why it lands in single digits.
-
-   Blur was the wrong thing to have cut first: it accounts for 0.93 viewports
-   against animation's 7.59. Removing it helped first paint, not frame rate.
-
-   So the scene keeps its appearance and stops moving. Small motion survives
-   further down -- presses, hovers, the scroll bar, the now-playing bars --
-   because a few hundred pixels costs nothing even in software. */
-.perf-lite .sky__wash,
-.perf-lite .sky__swirl,
-.perf-lite .stars,
-.perf-lite .moon,
-.perf-lite .moon__corona,
-.perf-lite .clouds,
-.perf-lite .branch__depth,
-.perf-lite .branch__blossoms,
+/* The animated scene this used to hold back is gone -- the wallpaper does that
+   work now and costs one decode. The hero title's shimmer is all that is left
+   to still. */
 .perf-lite .hero h1 {
   animation: none;
-}
-
-/* The ceiling bank carries its flip inside the keyframes, so it needs
-   restating once the animation is off. */
-.perf-lite .clouds--ceiling {
-  transform: scaleY(-1);
-}
-
-/* Pure motion, with nothing to show when still: a petal frozen mid-air and a
-   lightning sheet stuck half-lit both read as broken rather than calm. */
-.perf-lite .petals,
-.perf-lite .flash {
-  display: none;
-}
-
-/* preserve-3d makes the branch a 3D rendering context, which the CPU has to
-   sort and project. Flattened it's an ordinary stack of masked images, drawn
-   once. The masks stay -- they're the branch shapes, and a static mask costs
-   nothing after the first raster. */
-.perf-lite .branch {
-  perspective: none;
-}
-
-.perf-lite .branch__depth {
-  transform-style: flat;
-}
-
-/* will-change buys a GPU texture. With no GPU it buys a CPU-held bitmap and a
-   copy per frame instead, for layers that no longer animate at all. */
-.perf-lite .sky__layer,
-.perf-lite .sky__wash,
-.perf-lite .sky__swirl,
-.perf-lite .stars,
-.perf-lite .moon,
-.perf-lite .clouds,
-.perf-lite .branch__depth,
-.perf-lite .petals i {
-  will-change: auto;
-}
-
-/* A fixed attachment repaints the whole viewport on every scroll step in
-   software -- the single most noticeable stutter while scrolling. */
-.perf-lite body {
-  background-attachment: scroll;
 }
 
 /* ============================================================
@@ -2946,15 +2428,6 @@ html:not(.js) h2::after {
     scroll-behavior: auto;
   }
 
-  .stars,
-  .sky__wash,
-  .sky__swirl,
-  .moon,
-  .moon__corona,
-  .clouds,
-  .branch,
-  .branch__depth,
-  .branch__blossoms,
   .brand-mark,
   .offline-panel__mark,
   .hero h1,
@@ -2968,17 +2441,6 @@ html:not(.js) h2::after {
   .vod-card--skeleton .vod-card__player,
   .league-card.is-in-game .league-dot {
     animation: none !important;
-  }
-
-  /* The ceiling bank carries its flip inside the keyframes, so it needs
-     restating once the animation is off. */
-  .clouds--ceiling {
-    transform: scaleY(-1);
-  }
-
-  .petals,
-  .flash {
-    display: none;
   }
 
   .js .reveal,
@@ -3170,10 +2632,22 @@ html:not(.js) h2::after {
 
 /* ---------- Legal pages ---------- */
 
+/* The legal pages are the one place body text sits straight on the plate with
+   no card beneath it. Measured against the brightest glyph-sized patch of the
+   veiled wallpaper, `moon-dim` reads 2.26:1 and `violet-soft` 4.31:1, both under
+   the 4.5:1 floor -- and since the backdrop is fixed, scrolling carries every
+   line across that patch sooner or later. Rather than retune the palette around
+   one image, the column gets the same surface the cards use, which puts all of
+   its text on a known background. */
 .legal {
   max-width: 46rem;
-  margin: 0 auto;
+  margin: 2.5rem auto;
   padding: 3rem 2.25rem 4rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* The legal page's title is a page title, which Celestial Ink sets in Cinzel.
@@ -3232,7 +2706,10 @@ html:not(.js) h2::after {
 }
 
 @media (max-width: 640px) {
-  .legal { padding: 2rem 2rem 3rem; }
+  .legal {
+    margin: 1rem;
+    padding: 2rem 1.5rem 3rem;
+  }
 }
 
 /* Fallback fullscreen.
