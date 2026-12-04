@@ -12,13 +12,51 @@
 const { readPlayState } = require("./_playstate");
 const { proxiedImage } = require("./_img");
 
+// Everything echoed back to a caller goes through this first.
+//
+// Last.fm's own error messages do not quote the key, but a network-level
+// failure can carry the request URL, and the key is a query parameter in it.
+// One substitution is cheaper and safer than deciding case by case whether a
+// given error string happens to be safe to repeat.
+function redact(text, secret) {
+  if (typeof text !== "string") return null;
+  if (!secret) return text;
+  return text.split(secret).join("[redacted]");
+}
+
+// Turns Last.fm's error number into the thing to actually do about it, because
+// "error 10" and "error 6" look equally like a server problem from outside and
+// only one of them is a thing on this end to fix.
+function lastfmHint(status, code) {
+  if (code === 10) return "LASTFM_API_KEY is not a valid key -- create a new one at last.fm/api/accounts and replace it in Vercel.";
+  if (code === 26) return "LASTFM_API_KEY has been suspended by Last.fm -- replace it in Vercel.";
+  if (code === 4 || code === 9) return "Last.fm rejected the credentials -- check LASTFM_API_KEY in Vercel.";
+  if (code === 6 || code === 7) return "LASTFM_USER does not name a Last.fm account -- check it in Vercel.";
+  if (code === 29) return "Rate limited by Last.fm. Nothing to change; it clears by itself.";
+  if (code === 11 || code === 16 || code === 8) return "Last.fm reports a problem on its own side. Nothing to change here.";
+  if (status >= 500) return "Last.fm returned a server error. Nothing to change here.";
+  return "Unrecognised Last.fm response. The status and error number above are the whole of what it said.";
+}
+
 module.exports = async (req, res) => {
   const user = process.env.LASTFM_USER;
   const apiKey = process.env.LASTFM_API_KEY;
+  const wantsDiag = Boolean(req.query && req.query.diag);
 
   // Not configured yet: report it plainly so the widget stays hidden rather
   // than surfacing an error to visitors.
   if (!user || !apiKey) {
+    if (wantsDiag) {
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({
+        configured: false,
+        playing: false,
+        // Which one is missing, rather than only "something is". Booleans, so
+        // the answer says nothing about the values themselves.
+        diag: { hasUser: Boolean(user), hasApiKey: Boolean(apiKey) },
+      });
+      return;
+    }
     res.setHeader("Cache-Control", "s-maxage=60");
     res.status(200).json({ configured: false, playing: false });
     return;
@@ -36,6 +74,40 @@ module.exports = async (req, res) => {
 
     const response = await fetch(url);
     if (!response.ok) {
+      // A rejected request used to throw straight into the catch, which
+      // answered every cause with the same opaque 500 -- diag included. So the
+      // one tool for working out what was wrong was disabled by the fault it
+      // existed to diagnose, and the only way to tell a revoked key from a
+      // wrong username was to guess.
+      //
+      // Last.fm names the reason in the body: error 10 for an invalid key, 6
+      // for an unknown user, 29 for rate limiting. Reading it costs one parse
+      // and only on the diag path.
+      if (wantsDiag) {
+        let lastfmError = null;
+        let lastfmMessage = null;
+        try {
+          const body = await response.json();
+          if (body && typeof body === "object") {
+            lastfmError = typeof body.error === "number" ? body.error : null;
+            lastfmMessage = redact(body.message, apiKey);
+          }
+        } catch (parseErr) {
+          // A non-JSON body (an HTML error page from a proxy, say). The status
+          // code is still the answer, so report that and say nothing more.
+        }
+        res.setHeader("Cache-Control", "no-store");
+        res.status(200).json({
+          configured: true,
+          diag: {
+            lastfmStatus: response.status,
+            lastfmError,
+            lastfmMessage,
+            hint: lastfmHint(response.status, lastfmError),
+          },
+        });
+        return;
+      }
       throw new Error(`Last.fm request failed: ${response.status}`);
     }
 
@@ -74,8 +146,7 @@ module.exports = async (req, res) => {
     const maybeListening =
       Boolean(nowPlaying) ||
       (scrobbleAgeMs !== null && scrobbleAgeMs < SESSION_WINDOW_MS);
-    const live =
-      maybeListening || (req.query && req.query.diag) ? await readPlayState() : null;
+    const live = maybeListening || wantsDiag ? await readPlayState() : null;
 
     // The same track either way -- pausing changes the label, not the subject.
     // Falling back to the previous scrobble when paused named the wrong song:
@@ -105,10 +176,12 @@ module.exports = async (req, res) => {
     // direction is where it was actually load-bearing.
     const paused = Boolean(live && live.state === "paused" && sameTrack);
 
-    if (req.query && req.query.diag) {
+    if (wantsDiag) {
+      res.setHeader("Cache-Control", "no-store");
       res.status(200).json({
         configured: true,
         diag: {
+          lastfmStatus: response.status,
           lastfmSaysPlaying: Boolean(nowPlaying),
           webhookSignal: live ? live.state : null,
           webhookEvent: live ? live.event : null,
@@ -204,6 +277,26 @@ module.exports = async (req, res) => {
     });
   } catch (err) {
     console.error("nowplaying endpoint failed:", err);
+    // Nothing to send if the reply already went out -- setting a header or a
+    // status over the top of one the caller has had throws, and would turn a
+    // served response into a failed one.
+    if (res.headersSent) return;
+    // The other half of the same gap: a request that never gets a response at
+    // all -- DNS, a timeout, a malformed body -- also landed here and also came
+    // back as a bare 500. Diag reports it instead, redacted, so "the key is
+    // wrong" and "Last.fm was unreachable" stop looking identical from outside.
+    if (wantsDiag) {
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({
+        configured: true,
+        diag: {
+          lastfmStatus: null,
+          failure: redact(err && err.message ? err.message : String(err), apiKey),
+          hint: "The request to Last.fm did not complete. Not a key problem -- a key problem answers with a status code.",
+        },
+      });
+      return;
+    }
     res.status(500).json({ error: "Unable to fetch now playing" });
   }
 };
