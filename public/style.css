@@ -187,15 +187,59 @@ html {
 }
 
 body {
-  /* Moonglow in the upper right, falling away to near-black at the foot of
-     the page -- the light direction the reference art shares. */
-  background:
-    radial-gradient(115% 75% at 76% 2%, #23222c 0%, #16161c 26%, #0e0e12 58%, #08080a 80%, var(--void) 100%);
-  background-attachment: fixed;
+  /* The engraved chart itself, under a veil.
+
+     Celestial Ink is built around this image -- the hooded angel inside an
+     astrolabe ring, the Milky Way behind it -- so the theme is not really the
+     theme without it. Two layers, listed top-first as CSS wants them:
+
+       1. a flat veil of bg at the system's `veil` opacity (0.72), which is what
+          makes text readable over a field of stars without dimming the art into
+          mud. The spec asks for exactly this wherever words sit on the paper.
+       2. the wallpaper, covering, anchored top-centre so the emblem stays put
+          as the page grows rather than drifting.
+
+     The first background-image line is a plain JPEG for anything that cannot
+     parse image-set(); the second replaces it with AVIF where that is
+     understood, which is every current browser. 1920x1080 at AVIF q65 is 202KB
+     against the source's 8.4MB, and the feather barbs and astrolabe ticks
+     survive it intact. */
+  background-color: var(--void);
+  background-image:
+    linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+    url("/celestial-desktop.jpg");
+  background-image:
+    linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+    image-set(
+      url("/celestial-desktop.avif") type("image/avif"),
+      url("/celestial-desktop.jpg") type("image/jpeg")
+    );
+  background-size: cover, cover;
+  background-position: center top, center top;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: fixed, fixed;
   color: var(--moon);
   font-family: var(--font-sans);
   position: relative;
   overflow-x: hidden;
+}
+
+/* The portrait plate below 600px, as the system specifies. `fixed` comes off
+   with it: iOS Safari sizes a fixed background to the document rather than the
+   viewport, which on a long page scales a 2796px-tall image down to a smear. */
+@media (max-width: 600px) {
+  body {
+    background-image:
+      linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+      url("/celestial-mobile.jpg");
+    background-image:
+      linear-gradient(rgba(var(--void-rgb), 0.72), rgba(var(--void-rgb), 0.72)),
+      image-set(
+        url("/celestial-mobile.avif") type("image/avif"),
+        url("/celestial-mobile.jpg") type("image/jpeg")
+      );
+    background-attachment: scroll, scroll;
+  }
 }
 
 /* ============================================================
