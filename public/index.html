@@ -56,6 +56,10 @@
 <body>
   <a class="skip-link" href="#watch">Skip to the stream</a>
 
+  <!-- Film grain over the plate, at the system's `grain` strength. Decoration
+       only: it sits behind the content and takes no pointer events. -->
+  <div class="grain" aria-hidden="true"></div>
+
   <!-- Click rings are drawn here so they can appear anywhere on the page
        without touching the layout of whatever was clicked. -->
   <div id="fx" class="fx" aria-hidden="true"></div>
