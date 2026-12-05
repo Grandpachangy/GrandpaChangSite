@@ -3104,6 +3104,11 @@ html:not(.js) h2::after {
   color: var(--violet-soft);
 }
 
+/* The sign-off line at the foot of a legal page. This was a style attribute
+   in the markup; it lives here so the Content-Security-Policy can forbid
+   inline styles outright rather than having to allow them for two margins. */
+.legal__foot { margin-top: 2.5rem; }
+
 .legal__back {
   display: inline-block;
   margin-bottom: 2rem;
