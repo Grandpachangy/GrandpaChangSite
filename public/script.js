@@ -18,9 +18,28 @@ const parentHost = window.location.hostname || "localhost";
 // ---------------------------------------------------------------------------
 // An explicit choice, kept forever. Absent means "use the default".
 const PERF_CHOICE_KEY = "perf:choice";
-// Written by sky.js, read here and by the inline head script. Not a preference:
-// it is what this machine measured about itself.
+// Written by sky.js's governor, read here and by the inline head script. Not a
+// preference: it is the rung this machine measured itself onto.
+const PERF_TIER_KEY = "perf:tier";
+// When that rung was measured. The head script probes a rung nothing has
+// confirmed in a week one step back up, so clearing the rung has to clear the
+// date with it -- a date left behind with no rung is read as a rung that was
+// just confirmed.
+const PERF_TIER_AT_KEY = "perf:tier:at";
+// The key perf:tier replaced, still read so an already-judged visitor is not
+// put back to the top of the ladder on their next visit.
 const PERF_FLAT_KEY = "perf:flat";
+
+function savedTier() {
+  try {
+    const t = parseInt(localStorage.getItem(PERF_TIER_KEY), 10);
+    if (t >= 0 && t <= 5) return t;
+    if (localStorage.getItem(PERF_FLAT_KEY) === "1") return 1;
+  } catch (err) {
+    /* No storage: sky.js measures again once the overlay is up. */
+  }
+  return 0;
+}
 
 const perfParam = new URLSearchParams(location.search).get("lite");
 
@@ -34,15 +53,14 @@ function setPerfLite(on) {
   // been flat. Above that floor it belongs to the machine rather than to the
   // visitor, so switching the motion back on must not switch the blur back on
   // for one that has already measured itself and said it cannot afford it.
-  let flat = on;
-  if (!on) {
-    try {
-      flat = localStorage.getItem(PERF_FLAT_KEY) === "1";
-    } catch (err) {
-      /* No storage: sky.js will measure again once the overlay is up. */
-    }
-  }
-  document.documentElement.classList.toggle("perf-flat", flat);
+  // Rung 1 and above drop the blur, and perf-lite is that rung's floor: still
+  // has always been flat. Above the floor the rung belongs to the machine
+  // rather than to the visitor, so switching the motion back on must not switch
+  // the blur back on for one that has already measured itself and said no.
+  const tier = on ? 0 : savedTier();
+  document.documentElement.classList.toggle("perf-flat", on || tier >= 1);
+  document.documentElement.classList.toggle("perf-calm", !on && tier >= 3);
+  document.documentElement.classList.toggle("perf-bare", !on && tier >= 4);
   // The switch is inverted against this flag: it offers the animated
   // background, which is precisely what the still tier takes away.
   const toggle = document.getElementById("effects-toggle");
@@ -66,10 +84,14 @@ function setPerfLite(on) {
       // measurements go stale -- a new graphics driver, or simply a better
       // machine than the one that was measured. ?lite=auto is the way back.
       localStorage.removeItem(PERF_FLAT_KEY);
-      // Not a bare remove: perf-lite is perf-flat's floor, so clearing the
-      // machine's verdict drops the class only if the visitor is not sitting in
+      localStorage.removeItem(PERF_TIER_KEY);
+      localStorage.removeItem(PERF_TIER_AT_KEY);
+      // Not a bare remove: perf-lite is the first rung's floor, so clearing the
+      // machine's rung drops the class only if the visitor is not sitting in
       // the still tier, which has always been flat and must stay that way.
       document.documentElement.classList.toggle("perf-flat", isPerfLite());
+      document.documentElement.classList.remove("perf-calm");
+      document.documentElement.classList.remove("perf-bare");
     }
   } catch (err) {
     /* Without storage the choice simply lasts for this page view. */

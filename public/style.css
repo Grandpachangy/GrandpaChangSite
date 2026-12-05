@@ -2906,6 +2906,51 @@ html:not(.js) h2::after {
 }
 
 /* ============================================================
+   The governor's rungs
+
+   `perf-flat` above is the first one. These are the next two, and they exist
+   because dropping the blur turned out not to be enough on every machine and
+   guessing which rung a machine needs has not worked. sky.js measures instead:
+   it watches frame pacing and steps down this ladder until the page is actually
+   smooth, then stops and remembers which rung it reached.
+
+   The order is cheapest-loss-first, and it is about where the cost is rather
+   than how much is moving. The twinkles and the feathers are 96 of the 111
+   animations and they are scattered over the whole frame, so each update dirties
+   the entire layer and the whole 3,200-node drawing is rasterised again -- a lot
+   of cost for the least of the motion. The figure, the wings and the halo are
+   the motion anyone actually looks at, and they are one region of the frame, so
+   they are the last to go.
+
+   Below the last rung there is one more, and it is not here: the still plate,
+   which is a single decoded image and therefore smooth on anything. That is
+   what makes "smooth" something this can promise rather than hope for.
+   ============================================================ */
+
+/* Rung 3. Frozen feathers hanging in the sky read as a bug, so they go rather
+   than stop; the stars simply stop twinkling, which is what stars do. */
+html.perf-calm .sky-live .ci-fall {
+  display: none;
+}
+
+html.perf-calm .sky-live .ci-tw {
+  animation: none;
+}
+
+/* Rung 4. Everything but the figure, the wings and the halo. Each of these
+   keyframe sets is symmetric about the drawn position or begins at it, so
+   stopping them leaves the drawing exactly as the source drew it rather than
+   frozen somewhere mid-swing. */
+html.perf-bare .sky-live [id="sun"],
+html.perf-bare .sky-live [id="orrery"],
+html.perf-bare .sky-live [id="compass"],
+html.perf-bare .sky-live [id="sky-arcs"],
+html.perf-bare .sky-live .ci-planet,
+html.perf-bare .sky-live .ci-eye {
+  animation: none;
+}
+
+/* ============================================================
    Reduced motion
    Keep the scene and the states, drop the movement.
    ============================================================ */

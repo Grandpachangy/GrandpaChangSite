@@ -112,7 +112,7 @@
   <script>
     document.documentElement.className += " js";
     var lite = true;
-    var flat = false;
+    var tier = 0;
     try {
       var p = new URLSearchParams(location.search).get("lite");
       if (p === "1" || p === "0") {
@@ -121,11 +121,37 @@
         var choice = localStorage.getItem("perf:choice");
         if (choice !== null) lite = choice === "1";
       }
-      /* sky.js's verdict from an earlier visit: this machine could not hold its
-         frame rate with real-time blur over a moving backdrop. Read here so the
-         first paint is already flat, rather than blurring for a second and then
-         stopping, which is the one thing more noticeable than not blurring. */
-      flat = localStorage.getItem("perf:flat") === "1";
+      /* The rung sky.js's governor reached on this machine last time. Read
+         here so the first paint is already at it, rather than starting at the
+         top and visibly stepping down -- which is the one thing more noticeable
+         than being a rung low. `perf:flat` is the key this replaced, kept so a
+         visitor who was already judged does not get judged again. */
+      var t = parseInt(localStorage.getItem("perf:tier"), 10);
+      if (t >= 0 && t <= 5) tier = t;
+      else if (localStorage.getItem("perf:flat") === "1") tier = 1;
+      /* A verdict goes stale, and it has to, because it was reached once. If
+         something else on the machine was busy for the ten seconds the governor
+         happened to be measuring, that visitor keeps a reduced sky for good --
+         and at the deep rungs what is reduced is the drawing itself. So a rung
+         nothing has confirmed in a week is probed one step up and measured
+         again. A machine that really is slow steps back down within seconds and
+         loses nothing; a fast one that was merely unlucky gets the sky back.
+
+         Normalised and written back here rather than inside sky.js, because the
+         two have to agree. These classes decide the first paint and sky.js
+         decides whether an overlay is drawn over it -- and at rung 5 a
+         disagreement is visible: the plate keeps the sun and the overlay draws
+         a second one on top of it. One place reads the clock, both read the
+         answer. Nothing is probed while motion is off; there is no measuring
+         to be done and no reason to touch storage. */
+      if (!lite && tier > 0) {
+        var at = parseInt(localStorage.getItem("perf:tier:at"), 10);
+        if (!(at > 0) || Date.now() - at > 6048e5) {
+          tier--;
+          localStorage.setItem("perf:tier", String(tier));
+          localStorage.removeItem("perf:tier:at");
+        }
+      }
     } catch (e) {
       /* No storage, or a malformed value: the still default stands, which is
          the safe way to fail. */
@@ -136,13 +162,23 @@
        here, at load: a visitor who turns motion on later already has the full
        plate cached, and holding it until the overlay is ready is what makes
        that swap seamless. sky.js clears the flag if the overlay never comes. */
-    /* `perf-flat` drops real-time blur and nothing else. perf-lite implies it,
-       because the still tier has always dropped the blur, and keying the CSS on
-       the one class keeps that list of panels in a single place. Above that it
-       is the machine's own verdict and has nothing to do with the switch. */
-    document.documentElement.className += lite
-      ? " perf-lite perf-flat"
-      : (flat ? " sky-pending perf-flat" : " sky-pending");
+    /* The rungs are cumulative, and perf-lite is the floor of the first one --
+       the still tier has always dropped the blur, and keying the CSS on one
+       class keeps that list of panels in a single place.
+
+       `sky-pending` is withheld at rung 5 and that is the important case: there
+       the governor has given up on the overlay, so nothing will ever be drawn
+       over the stripped sky and the plate has to be the whole picture again. */
+    var cls = "";
+    if (lite) {
+      cls = " perf-lite perf-flat";
+    } else {
+      if (tier < 5) cls += " sky-pending";
+      if (tier >= 1) cls += " perf-flat";
+      if (tier >= 3) cls += " perf-calm";
+      if (tier >= 4) cls += " perf-bare";
+    }
+    document.documentElement.className += cls;
   </script>
 </head>
 <body>

@@ -96,6 +96,7 @@
   // currentTime, and every update in the overlay lands on the same instant, so
   // the backdrop changes STEP_HZ times a second and the blurs follow it rather
   // than chasing it.
+  // The current rung's rate. The governor below moves it.
   var STEP_HZ = 12;
 
   // And slower still while the visitor is actually doing something. A hover, a
@@ -178,103 +179,226 @@
     }
   }
 
-  // --- the machine's verdict ----------------------------------------------
+  // --- the governor -------------------------------------------------------
   //
-  // Whether a machine can afford real-time blur is not a question a user agent
-  // string can answer, so it is measured: once, a moment after the overlay goes
-  // up, against the frames the browser actually delivers.
+  // What this is for: making the page smooth rather than hoping it is. Which
+  // rung a given machine needs is not something a user agent string can answer
+  // and not something that can be guessed from the outside -- so it is
+  // measured, here, on the machine itself, and the ladder is walked down until
+  // the frames arrive on time.
   //
-  // Frames rather than the clock's own lateness, deliberately. backdrop-filter
-  // runs on the compositor, so a machine drowning in blur can keep servicing a
-  // main-thread timer punctually while dropping half its frames -- lateness
-  // would have measured the wrong thread and found nothing wrong with it.
+  // RUNGS, cheapest loss first:
+  //   0  everything: blur, 12Hz, all of the motion
+  //   1  blur off                                        (perf-flat)
+  //   2  blur off, 8Hz
+  //   3  and no twinkles or falling feathers             (perf-calm)
+  //   4  and nothing moving but the figure, wings, halo  (perf-bare)
+  //   5  the still plate
+  //
+  // Rung 5 is the reason this can promise smooth instead of aiming at it: the
+  // still plate is one decoded image, so it is smooth on anything that can
+  // draw a page at all. Every rung above it is an attempt to keep more of the
+  // drawing than that.
+  //
+  // Frames are measured rather than timer lateness, deliberately.
+  // backdrop-filter runs on the compositor, so a machine drowning in blur can
+  // keep servicing a main-thread timer punctually while dropping half its
+  // frames -- lateness measures the wrong thread and finds nothing wrong.
   //
   // Self-calibrating, because displays differ: the tenth percentile of the
-  // intervals stands for what this panel can do, the median for what we are
-  // actually getting. Falling well short of its own best AND short in absolute
-  // terms is the verdict, so a 120Hz panel is not condemned for a little
-  // jitter and a 30Hz one is not condemned for being 30Hz.
-  var judgeWanted = false;   // asked for, but not yet measurable
-  var judged = false;        // verdict reached; never measure twice
+  // intervals stands for what this panel can do and the median for what we are
+  // getting, so a 120Hz screen is not condemned for jitter and a 30Hz one is
+  // not condemned for being 30Hz. `best > 20` is a second trigger for the
+  // machine that is uniformly slow, which has no late frames to count because
+  // every frame is equally bad and it becomes its own baseline.
+  var TIER_KEY = "perf:tier";
+  // When that rung was decided. The head script re-probes a stale one; see the
+  // comment there, which owns this rule because it has to run before the first
+  // paint.
+  var TIER_AT_KEY = "perf:tier:at";
+  //
+  // `need` is how many bad windows in a row justify leaving a rung, and it is
+  // not the same at every rung because the rungs do not cost the same. Giving
+  // up the panel blur is nearly free and nobody will miss it; giving up the
+  // twinkles is a small loss; giving up the sun, the orrery and the compass is
+  // most of the drawing, and giving up the overlay is all of it. So the deeper
+  // the cut, the more evidence it takes -- four windows is about eight seconds
+  // of sustained bad frames before the sky is taken away, which no hiccup will
+  // ever produce and a genuinely slow machine produces immediately.
+  var RUNGS = [
+    { hz: 12, add: null,        need: 2 },
+    { hz: 12, add: "perf-flat", need: 2 },
+    { hz: 8,  add: null,        need: 3 },
+    { hz: 8,  add: "perf-calm", need: 3 },
+    { hz: 6,  add: "perf-bare", need: 4 }
+  ];
+  var LAST_RUNG = RUNGS.length;      // one past the array: the still plate
+  var GRACE_MS = 1500;               // unjudged settling time after reveal
+  // Frames per window. Enough to tell a distribution from a blip, small enough
+  // that a slow machine is not asked to stay slow for long while it is decided:
+  // at 30ms a frame this is a second and a half, so the first reduction lands
+  // about five seconds in rather than ten.
+  var WINDOW = 48;
+  var tier = 0;
+  var stalled = false;               // rung 5 reached; stop trying to animate
+  var watching = false;
 
-  function judge() {
-    if (judged || html.classList.contains("perf-flat")) { judged = true; return; }
+  function readTier() {
+    try {
+      var v = parseInt(localStorage.getItem(TIER_KEY), 10);
+      if (v >= 0 && v <= LAST_RUNG) return v;
+    } catch (e) { /* no storage: start at the top and measure again */ }
+    return 0;
+  }
+
+  function saveTier() {
+    try {
+      localStorage.setItem(TIER_KEY, String(tier));
+      localStorage.setItem(TIER_AT_KEY, String(Date.now()));
+    } catch (e) { /* no storage: this session still gets the benefit */ }
+  }
+
+  // Cumulative: rung 3 is everything rungs 1 and 2 did as well. Applied to
+  // <html> so the stylesheet can key on it and so the next load can restore it
+  // before the first paint.
+  function applyTier() {
+    for (var i = 0; i < RUNGS.length; i++) {
+      var name = RUNGS[i].add;
+      if (!name) continue;
+      // `perf-flat` has two owners and only one of them is the governor. The
+      // still tier has always been flat -- that is the visitor's choice, not
+      // this machine's rung -- so a rung of 0 must not take the class off a
+      // page that has motion switched off. Without this clause, choosing the
+      // still background on any machine that never stepped down hands all
+      // nineteen blurred panels back.
+      var want = tier >= i || (name === "perf-flat" && !motionWanted());
+      html.classList.toggle(name, want);
+    }
+    STEP_HZ = RUNGS[Math.min(tier, RUNGS.length - 1)].hz;
+  }
+
+  // Down one rung. The clock is stopped and restarted around it because the
+  // rungs cancel CSS animations, and an Animation object that has been
+  // cancelled is no longer ours to drive -- the clock has to re-ask the
+  // document what is running.
+  function stepDown() {
+    tier++;
+    saveTier();
+    if (tier >= LAST_RUNG) {
+      // The floor. Give the drawing back to the plate and stop reaching for it.
+      stalled = true;
+      teardown();
+      return;
+    }
+    stopClock();
+    applyTier();
+    startClock();
+  }
+
+  function watch() {
+    if (watching || stalled || tier >= LAST_RUNG) return;
     if (!window.requestAnimationFrame) return;
-
-    // A backgrounded tab throttles rAF to roughly 1Hz, which is indistinguish-
-    // able from a machine on its knees -- and this verdict is written to
-    // storage, so a wrong one would follow the visitor to every later visit and
-    // quietly cost them the blur for good. So measuring only ever happens while
-    // the page is visible, and any run that loses visibility part way through
-    // is thrown away rather than finished.
-    if (document.hidden) { judgeWanted = true; return; }
-    judgeWanted = false;
+    watching = true;
 
     var iv = [];
     var prev = 0;
+    var settle = 0;
+    var calm = 0;
+    var bad = 0;       // condemning windows in a row at this rung
+    var windows = 0;   // windows judged, as a budget
+    var since = 0;     // first frame seen, for the opening grace
 
-    function sample(now) {
-      if (judged) return;
-      if (document.hidden) { judgeWanted = true; return; }
-      if (prev) iv.push(now - prev);
-      prev = now;
-      if (iv.length < 90) {
-        window.requestAnimationFrame(sample);
-        return;
-      }
-      judged = true;
+    function step(now) {
+      if (stalled) { watching = false; return; }
+      // A backgrounded tab throttles rAF to about 1Hz, which is indistinguish-
+      // able from a machine on its knees. Nothing measured there is worth
+      // acting on, and this verdict is remembered, so samples are thrown away
+      // rather than finished.
+      if (document.hidden) { iv = []; prev = 0; settle = 0; since = 0; }
 
-      var sorted = iv.slice().sort(function (a, b) { return a - b; });
-      // Clamped: two callbacks can land in the same millisecond, and an
-      // unclamped best would make every machine look like it was struggling.
-      var best = Math.max(sorted[Math.floor(sorted.length * 0.1)], 6);
-
-      // Late frames counted, not the median -- and the clock is the reason.
-      // It updates STEP_HZ times a second, so at 60Hz no more than a fifth of
-      // frames carry any work at all. A median would sit squarely among the
-      // four fifths that carry none and report everything fine on a machine
-      // spending 150ms on every single update. What a struggling machine looks
-      // like here is not a uniformly slow frame rate but a periodic stall, so
-      // that is what this looks for.
-      var late = 0;
-      for (var k = 0; k < iv.length; k++) {
-        if (iv[k] > best * 1.8) late++;
-      }
-      var p90 = sorted[Math.floor(sorted.length * 0.9)];
-      // Short of its own best catches a panel of any refresh rate dropping
-      // frames; short in absolute terms keeps a 120Hz screen with a little
-      // jitter out of it. A healthy machine lands near zero late frames, not
-      // near the 15% threshold.
-      //
-      // `best > 20` is the second trigger, and it exists because the first one
-      // self-calibrates and can therefore be fooled. A machine running
-      // uniformly at half rate has no late frames to count -- every frame is
-      // equally slow, so it becomes its own baseline and reports itself
-      // healthy. Simulated across the range: that rule alone missed a steady
-      // 30fps and a steady 20fps. If even the tenth-percentile frame is slower
-      // than 50fps, something is wrong whatever the shape of it.
-      //
-      // The honest cost is that a real 30Hz panel is flagged too, being
-      // indistinguishable from a machine pinned at 30fps. It is a rare display
-      // and the forfeit is blur, so that is the right direction to be wrong in.
-      if ((late / iv.length > 0.15 && p90 > 20) || best > 20) {
-        html.classList.add("perf-flat");
-        try {
-          localStorage.setItem("perf:flat", "1");
-        } catch (e) {
-          /* No storage: measure again next visit, which is harmless. */
+      if (!document.hidden) {
+        // Nothing is measured for the first stretch after the overlay appears,
+        // because that is the worst second of the page's life and none of it is
+        // this layer's fault: the Twitch embed is building an iframe, the fonts
+        // are swapping, the plate is decoding, four API calls are landing. Judge
+        // the rung on that and a fast machine gets marked slow for being busy
+        // once -- and the mark is written to storage and believed on every later
+        // visit.
+        if (!since) since = now;
+        if (now - since < GRACE_MS) {
+          prev = now;
+          window.requestAnimationFrame(step);
+          return;
         }
+        // A rung change repaints and reflows; the frames right after one are
+        // not evidence about the rung.
+        if (settle < 12) {
+          settle++;
+        } else if (prev) {
+          iv.push(now - prev);
+        }
+        prev = now;
+      } else {
+        prev = 0;
       }
+
+      if (iv.length >= WINDOW) {
+        var sorted = iv.slice().sort(function (a, b) { return a - b; });
+        var best = Math.max(sorted[Math.floor(sorted.length * 0.1)], 6);
+        var p90 = sorted[Math.floor(sorted.length * 0.9)];
+        var late = 0;
+        for (var k = 0; k < iv.length; k++) {
+          if (iv[k] > best * 1.8) late++;
+        }
+        iv = [];
+
+        windows++;
+
+        if ((late / sorted.length > 0.15 && p90 > 20) || best > 20) {
+          calm = 0;
+          // One bad window is not a machine. A garbage collection, an embed
+          // finishing its handshake, another program grabbing the GPU for a
+          // moment -- any of those ruins a second of frames on hardware that is
+          // otherwise perfectly happy, and taking a rung away is not something
+          // this page undoes: it is saved and honoured on every later visit.
+          // Two bad windows back to back is a machine; one is weather.
+          if (++bad >= RUNGS[Math.min(tier, RUNGS.length - 1)].need) {
+            bad = 0;
+            stepDown();
+            if (stalled) { watching = false; return; }
+            settle = 0;
+            prev = 0;
+          }
+        } else {
+          bad = 0;
+          if (++calm >= 3) {
+            // Three clean windows in a row. Stop watching: the rAF loop itself
+            // is not free, and there is nothing left to decide.
+            //
+            // Written down again on the way out, with today's date, because
+            // this is the rung being confirmed rather than the rung being fled.
+            // A rung nothing has confirmed goes stale and gets probed; one that
+            // held three clean windows has earned the week.
+            if (tier > 0) saveTier();
+            watching = false;
+            return;
+          }
+        }
+
+        // A machine that alternates bad and clean windows reaches neither exit
+        // and would keep this loop running for the life of the page. Stop
+        // anyway. Whatever rung it is on is one it can nearly hold, and the
+        // measuring is now costing more than the answer is worth.
+        if (windows >= 30) { watching = false; return; }
+      }
+
+      window.requestAnimationFrame(step);
     }
 
-    // A beat after reveal, so what gets measured is the overlay running rather
-    // than the overlay arriving and the rest of the page still settling.
-    window.setTimeout(function () {
-      if (judged || document.hidden) { judgeWanted = true; return; }
-      window.requestAnimationFrame(sample);
-    }, 1200);
+    window.requestAnimationFrame(step);
   }
 
+  // --- the stripped plate -----------------------------------------------
   var mq = window.matchMedia(MOBILE);
   var loaded = null;  // which variant is in the DOM
   var pending = null; // which variant is being fetched
@@ -473,7 +597,6 @@
     grainHost.appendChild(svg);
   }
 
-  // --- the stripped plate -----------------------------------------------
 
   // Warm the plate that `sky-split` is about to ask for, so the swap lands on
   // an image the browser already holds. Without this, body::before has nothing
@@ -497,17 +620,42 @@
       return img.decode ? img.decode() : Promise.resolve();
     }
 
-    return decode(avif)["catch"](function () {
+    // Bounded, and this matters more than it looks. `img.decode()` does not
+    // settle at all on a page that is not being rendered -- open the site in a
+    // background tab and the promise simply never resolves. It used to be
+    // harmless: the overlay stayed unrevealed and the plate was the whole
+    // picture, so a visitor arriving at that tab saw a complete drawing.
+    //
+    // It stopped being harmless when the stylesheet started going straight to
+    // the stripped plate on `sky-pending`. Now the same stall leaves a sky with
+    // the sun, the compass, the orrery and the figure cut out of it and nothing
+    // drawn back -- and because `pending` is already set, nothing retries when
+    // the tab is finally looked at. Permanently wrong, from a middle-click.
+    //
+    // So the wait has a ceiling. Past it the overlay is revealed regardless and
+    // the plate paints when the browser gets round to it, which is the flash
+    // this function exists to avoid -- but a flash is a world away from a
+    // drawing that is missing its subject. On a visible page the decode lands
+    // in a few milliseconds and the timer never fires.
+    var warmed = decode(avif)["catch"](function () {
       return decode(jpeg);
     })["catch"](function () {
       /* Neither decoded: go ahead anyway. A plate that will not load is the
          same problem whether or not we waited for it. */
     });
+
+    return Promise.race([
+      warmed,
+      new Promise(function (resolve) { window.setTimeout(resolve, 3000); })
+    ]);
   }
 
   // --- load, show, remove -------------------------------------------------
 
   function load(variant) {
+    // The governor reached its floor: the plate is the drawing now. Fetching
+    // and parsing the overlay again would only buy back the problem.
+    if (stalled) return;
     if (loaded === variant || pending === variant) return;
     pending = variant;
 
@@ -581,7 +729,7 @@
     // was appended, but there is no sense driving or timing them until the
     // thing is actually on screen.
     startClock();
-    judge();
+    watch();
   }
 
   // And the reverse, in the reverse order, for the same reason.
@@ -617,6 +765,14 @@
   // overlay ever loads.
   window.CelestialSky = { sync: sync };
 
+  // The rung this machine reached last time, reapplied before anything is
+  // built. The inline head script has already put these classes on <html> for
+  // the first paint; this is the same answer read from the same place, and it
+  // also covers the case where that script could not reach storage.
+  tier = readTier();
+  if (tier >= LAST_RUNG) stalled = true;
+  applyTier();
+
   sync();
 
   // The two drawings have different viewBoxes and different pivot points, so
@@ -641,8 +797,9 @@
     // property from paused back to running re-syncs a CSS animation that the
     // Web Animations API had paused, which hands playback back to the browser
     // at full frame rate and quietly undoes the cap. One mechanism at a time.
-    // A run that was asked for while the tab was away gets its chance now.
-    if (!document.hidden && judgeWanted) judge();
+    // Back in view: if there is still a decision outstanding, resume measuring.
+    // Nothing sampled in a backgrounded tab is worth acting on.
+    if (!document.hidden && loaded && !stalled) watch();
     if (clock !== null) return;
     host.classList.toggle("is-paused", document.hidden);
   });
