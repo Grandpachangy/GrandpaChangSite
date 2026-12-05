@@ -45,6 +45,32 @@ npx vercel
 
 Follow the prompts, then add `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` as Environment Variables in the Vercel project dashboard (Settings → Environment Variables) before your first production deploy.
 
+## Git hooks
+
+Once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+That enables `.githooks/pre-commit`, which refuses a commit whose
+Content-Security-Policy has drifted from the pages it protects.
+
+The policy in `vercel.json` permits the three inline bootstraps by sha256
+hash. Edit one by a single character without regenerating, and the browser
+silently refuses to run it -- there is no build error and no console warning
+on the way in, just a page that has quietly lost its `js` class and its
+backdrop. The hook is the only thing that catches it.
+
+To regenerate the policy by hand after editing a bootstrap:
+
+```bash
+./csp-hashes.py
+```
+
+Then stage `vercel.json` along with the page. `./csp-hashes.py --check`
+reports drift without rewriting anything, and is what the hook runs.
+
 ## Asset caching
 
 Vercel serves everything in `public/` with `max-age=0, must-revalidate` by

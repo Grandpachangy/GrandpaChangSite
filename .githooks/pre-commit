@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# Refuse a commit whose Content-Security-Policy no longer matches its pages.
+#
+# The policy in vercel.json permits the three inline bootstraps by sha256.
+# Change a bootstrap by one character and the browser silently refuses to run
+# it -- no build error, no warning, just a page that quietly loses its `js`
+# class and its backdrop. Nothing else in this repo would catch that, so it is
+# caught here.
+#
+# This checks the *staged* content, not the working tree: with `git add -p` the
+# two differ, and what matters is what is about to be committed. So the files
+# are exported out of the index into a scratch directory and the check runs
+# there. csp-hashes.py takes its root from its own location, which is why the
+# script itself is exported alongside them.
+#
+# Bypass, if you really mean to: git commit --no-verify
+
+set -eu
+
+WATCHED='csp-hashes.py vercel.json public/index.html public/privacy.html public/404.html'
+
+# Nothing relevant staged? Then there is nothing to say.
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+relevant=''
+for f in $WATCHED; do
+  case "$staged" in
+    "$f"|"$f
+"*|*"
+$f"|*"
+$f
+"*) relevant=yes ;;
+  esac
+done
+[ -n "$relevant" ] || exit 0
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "pre-commit: python3 not found, cannot verify the CSP hashes." >&2
+  echo "            Install python3, or bypass with --no-verify." >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+# checkout-index will not create the leading directory itself.
+mkdir -p "$tmp/public"
+git checkout-index --prefix="$tmp/" -- $WATCHED
+
+if ! python3 -I "$tmp/csp-hashes.py" --check; then
+  echo >&2
+  echo "pre-commit: the staged CSP is out of step with the staged pages." >&2
+  echo "            Run ./csp-hashes.py, then stage vercel.json and retry." >&2
+  exit 1
+fi
