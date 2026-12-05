@@ -69,115 +69,31 @@
     mobileJpeg: "/celestial-sky-mobile.302e04de.jpg"
   };
 
-  // --- the clock ----------------------------------------------------------
+  // --- why there is no clock here any more -------------------------------
   //
-  // Every animation in the overlay is paused and driven from here instead of by
-  // the browser's own clock, at STEP_HZ updates a second rather than the
-  // display's 60 or 120.
+  // There used to be one. Every animation in the overlay was paused and driven
+  // from a setInterval at twelve updates a second, dropping to four while the
+  // visitor moved the mouse, on the theory that nineteen backdrop-filter panels
+  // over a moving layer would re-blur on every frame and that no eye could tell
+  // twelve from sixty on a sun that turns 1.2 degrees a second.
   //
-  // The cheap reason: nothing in this drawing moves quickly. The sun turns 1.2
-  // degrees a second, the orrery 1.5, the arcs sway 0.067; the briskest thing
-  // in the frame is a wing rising six pixels over six seconds. Advancing any of
-  // that twelve times a second rather than sixty is not a difference an eye can
-  // find, and it is four fifths less raster work for 3,200 vector nodes.
+  // The theory was wrong in the way that matters. Twelve updates a second is
+  // not an invisible economy, it is judder -- one update every five frames on a
+  // 60Hz panel -- and four is a slideshow. The complaint the clock was built to
+  // answer ("the animation is laggy, and worse when I hover") was a description
+  // of the clock itself.
   //
-  // The real reason is `backdrop-filter`. Nineteen blurred panels sit over this
-  // layer, and each one re-blurs its backdrop every time the backdrop changes.
-  // Against the still plate that never happens and they cost nothing; against
-  // this one it would happen on every frame.
+  // And the premise did not survive measurement. With all sixteen blurred
+  // panels live and every animation running at the display's own rate, this
+  // machine holds 60fps with a worst frame of 17.8ms and not one late frame in
+  // 240 -- idle, and while the pointer moves and the page scrolls at the same
+  // time. The blur was affordable all along; the throttle was not.
   //
-  // Capping the rate in CSS with `steps()` would not have worked, for two
-  // separate reasons. It replaces the timing function, so the easing that gives
-  // the wings their breath would have gone with it. And every twinkle, feather
-  // and blink carries its own random duration and phase, so their steps would
-  // land on different frames and something would still be changing on nearly
-  // every one -- the blurs would have kept recomputing at full rate while the
-  // motion got worse. One clock fixes both: easing is still computed from
-  // currentTime, and every update in the overlay lands on the same instant, so
-  // the backdrop changes STEP_HZ times a second and the blurs follow it rather
-  // than chasing it.
-  // The current rung's rate. The governor below moves it.
-  var STEP_HZ = 12;
-
-  // And slower still while the visitor is actually doing something. A hover, a
-  // scroll or a keypress has to repaint whatever it touched, and every backdrop
-  // update in the same stretch is competing with it for the same thread -- which
-  // is what makes a page with a live backdrop feel heavy to use rather than
-  // merely heavy to look at. Nothing here moves fast enough to notice being
-  // sampled four times a second for the fifth of a second after a mouse moves:
-  // the quickest thing in the frame is a wing rising six pixels over six
-  // seconds. The clock still keeps wall-clock pace; only how often it is read
-  // changes, so the drawing is never behind where it should be.
-  var BUSY_HZ = 4;
-  var BUSY_MS = 200;
-
-  var clock = null;
-  var lastInput = 0;
-
-  function noteInput() {
-    lastInput = performance.now();
-  }
-
-  // Passive, and on the capture phase, so none of this can delay or interfere
-  // with the page's own handling of the same events.
-  (function watchInput() {
-    var opts = { passive: true, capture: true };
-    var events = ["pointermove", "pointerdown", "wheel", "scroll", "keydown", "touchstart"];
-    for (var i = 0; i < events.length; i++) {
-      window.addEventListener(events[i], noteInput, opts);
-    }
-  })();
-
-  function startClock() {
-    // No Web Animations API: leave the browser to run them as it always has.
-    if (!host.getAnimations) return;
-    var anims = host.getAnimations({ subtree: true });
-    if (!anims.length) return;
-
-    // One shared time for all of them, which sounds like it would march the
-    // stars in lockstep and does not: each element's phase is its own negative
-    // `animation-delay`, which the effect applies on top of whatever time it is
-    // handed. Verified rather than assumed -- at one shared currentTime the 66
-    // twinkles report 65 distinct progress values and 10 distinct rendered
-    // opacities. So the phases stay spread while the updates land together,
-    // which is the whole point.
-    for (var i = 0; i < anims.length; i++) {
-      anims[i].pause();
-    }
-
-    var t = 0;
-    var last = performance.now();
-    var applied = 0;
-    clock = window.setInterval(function () {
-      var now = performance.now();
-      // A hidden tab holds the clock where it is rather than advancing it,
-      // which is what the `is-paused` rule does to the CSS side. Without this
-      // the overlay would silently catch up the whole time it was away.
-      if (!document.hidden) {
-        // Time always advances, so the drawing stays where the wall clock says
-        // it should be; what the gap below decides is only how often that time
-        // is read out onto the elements.
-        t += now - last;
-        var gap = (now - lastInput < BUSY_MS) ? 1000 / BUSY_HZ : 1000 / STEP_HZ;
-        // The millisecond of slack keeps a tick that lands a hair early from
-        // being dropped and halving the effective rate.
-        if (now - applied >= gap - 1) {
-          for (var j = 0; j < anims.length; j++) {
-            anims[j].currentTime = t;
-          }
-          applied = now;
-        }
-      }
-      last = now;
-    }, 1000 / STEP_HZ);
-  }
-
-  function stopClock() {
-    if (clock !== null) {
-      window.clearInterval(clock);
-      clock = null;
-    }
-  }
+  // So the browser runs the animations, which is what it is for: they are
+  // compositor-timed, they survive a busy main thread, and they are smooth by
+  // default. What is left below reduces how MUCH moves on a machine that cannot
+  // keep up. It never reduces the rate -- a low rate is the very thing being
+  // complained about, so trading frames for work is trading away the goal.
 
   // --- the governor -------------------------------------------------------
   //
@@ -188,14 +104,13 @@
   // the frames arrive on time.
   //
   // RUNGS, cheapest loss first:
-  //   0  everything: blur, 12Hz, all of the motion
+  //   0  everything
   //   1  blur off                                        (perf-flat)
-  //   2  blur off, 8Hz
-  //   3  and no twinkles or falling feathers             (perf-calm)
-  //   4  and nothing moving but the figure, wings, halo  (perf-bare)
-  //   5  the still plate
+  //   2  and no twinkles or falling feathers             (perf-calm)
+  //   3  and nothing moving but the figure, wings, halo  (perf-bare)
+  //   4  the still plate
   //
-  // Rung 5 is the reason this can promise smooth instead of aiming at it: the
+  // The last rung is the reason this can promise smooth instead of aiming at it: the
   // still plate is one decoded image, so it is smooth on anything that can
   // draw a page at all. Every rung above it is an attempt to keep more of the
   // drawing than that.
@@ -211,11 +126,16 @@
   // not condemned for being 30Hz. `best > 20` is a second trigger for the
   // machine that is uniformly slow, which has no late frames to count because
   // every frame is equally bad and it becomes its own baseline.
-  var TIER_KEY = "perf:tier";
+  // A new key, deliberately. Every verdict under the old one was reached by
+  // measuring a page whose animation had already been throttled to twelve
+  // frames, against a ladder whose rungs were partly made of that throttle --
+  // so none of them mean anything here, and a visitor who was pushed to the
+  // floor by the old build should not stay there. Nothing is migrated.
+  var TIER_KEY = "perf:rung";
   // When that rung was decided. The head script re-probes a stale one; see the
   // comment there, which owns this rule because it has to run before the first
   // paint.
-  var TIER_AT_KEY = "perf:tier:at";
+  var TIER_AT_KEY = "perf:rung:at";
   //
   // `need` is how many bad windows in a row justify leaving a rung, and it is
   // not the same at every rung because the rungs do not cost the same. Giving
@@ -226,11 +146,10 @@
   // of sustained bad frames before the sky is taken away, which no hiccup will
   // ever produce and a genuinely slow machine produces immediately.
   var RUNGS = [
-    { hz: 12, add: null,        need: 2 },
-    { hz: 12, add: "perf-flat", need: 2 },
-    { hz: 8,  add: null,        need: 3 },
-    { hz: 8,  add: "perf-calm", need: 3 },
-    { hz: 6,  add: "perf-bare", need: 4 }
+    { add: null,        need: 2 },
+    { add: "perf-flat", need: 3 },
+    { add: "perf-calm", need: 3 },
+    { add: "perf-bare", need: 4 }
   ];
   var LAST_RUNG = RUNGS.length;      // one past the array: the still plate
   var GRACE_MS = 1500;               // unjudged settling time after reveal
@@ -274,13 +193,11 @@
       var want = tier >= i || (name === "perf-flat" && !motionWanted());
       html.classList.toggle(name, want);
     }
-    STEP_HZ = RUNGS[Math.min(tier, RUNGS.length - 1)].hz;
   }
 
-  // Down one rung. The clock is stopped and restarted around it because the
-  // rungs cancel CSS animations, and an Animation object that has been
-  // cancelled is no longer ours to drive -- the clock has to re-ask the
-  // document what is running.
+  // Down one rung. Nothing has to be restarted: the rungs cancel CSS animations
+  // through the stylesheet and the browser is the only thing driving them, so
+  // changing a class is the whole operation.
   function stepDown() {
     tier++;
     saveTier();
@@ -290,9 +207,7 @@
       teardown();
       return;
     }
-    stopClock();
     applyTier();
-    startClock();
   }
 
   function watch() {
@@ -725,16 +640,13 @@
     html.classList.add("sky-split");
     host.classList.add("is-ready");
     if (grainHost) grainHost.classList.add("is-ready");
-    // Both after the classes: the animations exist from the moment the overlay
-    // was appended, but there is no sense driving or timing them until the
-    // thing is actually on screen.
-    startClock();
+    // After the classes: the animations have been running since the overlay was
+    // appended, but there is no sense measuring them until it is on screen.
     watch();
   }
 
   // And the reverse, in the reverse order, for the same reason.
   function teardown() {
-    stopClock();
     html.classList.remove("sky-split");
     // The load-time flag goes too, so a later still->live switch takes the
     // seamless path: full plate held (it is cached by then) until the overlay
@@ -754,7 +666,24 @@
     return mq.matches ? "mobile" : "desktop";
   }
 
-  function sync() {
+  // `asked` means the visitor just moved the switch, as opposed to the page
+  // working out what to do at load.
+  function sync(asked) {
+    // A machine judged all the way to the floor stops trying, which is right on
+    // a reload and wrong here: the visitor has just explicitly asked for the
+    // animated sky, and without this the switch does nothing whatsoever and
+    // gives no hint as to why. So the request buys back a rung and another go.
+    // If the machine really cannot hold it, the governor is still watching and
+    // will put it back on the floor within seconds -- but that is a measurement
+    // answering a request, rather than a verdict refusing to hear one.
+    if (asked && stalled) {
+      stalled = false;
+      if (tier >= LAST_RUNG) {
+        tier = LAST_RUNG - 1;
+        saveTier();
+        applyTier();
+      }
+    }
     if (motionWanted()) load(pick());
     else if (loaded || pending) teardown();
   }
@@ -786,21 +715,16 @@
   if (mq.addEventListener) mq.addEventListener("change", onChange);
   else if (mq.addListener) mq.addListener(onChange);
 
-  // Stop the clock when the tab is not being looked at. There is no
+  // Hold the animations while the tab is not being looked at. There is no
   // IntersectionObserver here on purpose: the overlay is `position: fixed` and
   // covers the viewport, so it is never off screen and an observer on it would
   // report "visible" for the life of the page.
   document.addEventListener("visibilitychange", function () {
-    // Only while the clock is not in charge. With it running the hidden tab is
-    // already handled -- it holds its time rather than advancing it -- and
-    // toggling `animation-play-state` here would actively fight it: moving that
-    // property from paused back to running re-syncs a CSS animation that the
-    // Web Animations API had paused, which hands playback back to the browser
-    // at full frame rate and quietly undoes the cap. One mechanism at a time.
     // Back in view: if there is still a decision outstanding, resume measuring.
-    // Nothing sampled in a backgrounded tab is worth acting on.
+    // Nothing sampled in a backgrounded tab is worth acting on -- rAF is
+    // throttled to about 1Hz there, which reads exactly like a machine on its
+    // knees.
     if (!document.hidden && loaded && !stalled) watch();
-    if (clock !== null) return;
     host.classList.toggle("is-paused", document.hidden);
   });
 })();

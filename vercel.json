@@ -22,7 +22,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-1e/MVS6Aar3jToUmJ5wClkkxx6XrI2CwQ1eDoc8797A=' 'sha256-5bUXAC3ePs320UZ8nTXxOsYiq92oprq7rNLmYWl479U=' 'sha256-yk/bKGkZx58/FflwqCWWW3YSxOsBzM/LRcuBWIouJ5U='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-src 'self' https://itzon.tv https://player.twitch.tv https://www.twitch.tv; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; media-src 'none'; worker-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-1e/MVS6Aar3jToUmJ5wClkkxx6XrI2CwQ1eDoc8797A=' 'sha256-3EBa3rbriKoub0TZz1io6iAfkW4HAkuMcI0QLAXeVZM=' 'sha256-yk/bKGkZx58/FflwqCWWW3YSxOsBzM/LRcuBWIouJ5U='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-src 'self' https://itzon.tv https://player.twitch.tv https://www.twitch.tv; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; media-src 'none'; worker-src 'none'"
         }
       ]
     },

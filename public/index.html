@@ -124,11 +124,15 @@
       /* The rung sky.js's governor reached on this machine last time. Read
          here so the first paint is already at it, rather than starting at the
          top and visibly stepping down -- which is the one thing more noticeable
-         than being a rung low. `perf:flat` is the key this replaced, kept so a
-         visitor who was already judged does not get judged again. */
-      var t = parseInt(localStorage.getItem("perf:tier"), 10);
-      if (t >= 0 && t <= 5) tier = t;
-      else if (localStorage.getItem("perf:flat") === "1") tier = 1;
+         than being a rung low.
+
+         `perf:rung` is a new key and the older ones are not read. Every verdict
+         stored under them was measured against an animation that had already
+         been throttled to twelve frames a second, which is a page nobody is
+         being served any more, so none of those verdicts describe anything. A
+         visitor the old build pushed to the floor starts again at the top. */
+      var t = parseInt(localStorage.getItem("perf:rung"), 10);
+      if (t >= 0 && t <= 4) tier = t;
       /* A verdict goes stale, and it has to, because it was reached once. If
          something else on the machine was busy for the ten seconds the governor
          happened to be measuring, that visitor keeps a reduced sky for good --
@@ -139,17 +143,17 @@
 
          Normalised and written back here rather than inside sky.js, because the
          two have to agree. These classes decide the first paint and sky.js
-         decides whether an overlay is drawn over it -- and at rung 5 a
+         decides whether an overlay is drawn over it -- and at the floor a
          disagreement is visible: the plate keeps the sun and the overlay draws
-         a second one on top of it. One place reads the clock, both read the
+         a second one on top of it. One place reads the date, both read the
          answer. Nothing is probed while motion is off; there is no measuring
          to be done and no reason to touch storage. */
       if (!lite && tier > 0) {
-        var at = parseInt(localStorage.getItem("perf:tier:at"), 10);
+        var at = parseInt(localStorage.getItem("perf:rung:at"), 10);
         if (!(at > 0) || Date.now() - at > 6048e5) {
           tier--;
-          localStorage.setItem("perf:tier", String(tier));
-          localStorage.removeItem("perf:tier:at");
+          localStorage.setItem("perf:rung", String(tier));
+          localStorage.removeItem("perf:rung:at");
         }
       }
     } catch (e) {
@@ -166,17 +170,18 @@
        the still tier has always dropped the blur, and keying the CSS on one
        class keeps that list of panels in a single place.
 
-       `sky-pending` is withheld at rung 5 and that is the important case: there
-       the governor has given up on the overlay, so nothing will ever be drawn
-       over the stripped sky and the plate has to be the whole picture again. */
+       `sky-pending` is withheld at the floor and that is the important case:
+       there the governor has given up on the overlay, so nothing will ever be
+       drawn over the stripped sky and the plate has to be the whole picture
+       again. */
     var cls = "";
     if (lite) {
       cls = " perf-lite perf-flat";
     } else {
-      if (tier < 5) cls += " sky-pending";
+      if (tier < 4) cls += " sky-pending";
       if (tier >= 1) cls += " perf-flat";
-      if (tier >= 3) cls += " perf-calm";
-      if (tier >= 4) cls += " perf-bare";
+      if (tier >= 2) cls += " perf-calm";
+      if (tier >= 3) cls += " perf-bare";
     }
     document.documentElement.className += cls;
   </script>

@@ -687,8 +687,14 @@ body::after {
    beside the other .sky-live state rules where it belongs by subject. The
    shorthand writes animation-play-state back to `running`, and
    `.sky-live.is-paused *` and `.sky-live [id="orrery"]` have identical
-   specificity -- so placed earlier it lost the cascade and the clock kept
-   running in a hidden tab. */
+   specificity -- so placed earlier it loses the cascade and the drawing keeps
+   animating in a hidden tab.
+
+   Load-bearing, and more so than it used to be: sky.js once drove every
+   animation from its own timer and held that timer still while the tab was
+   away, so this rule had a backstop. The timer is gone -- it was the source of
+   the judder it was meant to prevent -- and the browser runs the animations
+   now, so this rule is the only thing that stops them. */
 .sky-live.is-paused,
 .sky-live.is-paused * {
   animation-play-state: paused;

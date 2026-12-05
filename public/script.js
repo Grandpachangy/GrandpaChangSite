@@ -20,21 +20,21 @@ const parentHost = window.location.hostname || "localhost";
 const PERF_CHOICE_KEY = "perf:choice";
 // Written by sky.js's governor, read here and by the inline head script. Not a
 // preference: it is the rung this machine measured itself onto.
-const PERF_TIER_KEY = "perf:tier";
+const PERF_TIER_KEY = "perf:rung";
 // When that rung was measured. The head script probes a rung nothing has
 // confirmed in a week one step back up, so clearing the rung has to clear the
 // date with it -- a date left behind with no rung is read as a rung that was
 // just confirmed.
-const PERF_TIER_AT_KEY = "perf:tier:at";
-// The key perf:tier replaced, still read so an already-judged visitor is not
-// put back to the top of the ladder on their next visit.
-const PERF_FLAT_KEY = "perf:flat";
+const PERF_TIER_AT_KEY = "perf:rung:at";
+// Two superseded keys. They are cleared by ?lite=auto and never read: the
+// verdicts they hold were measured against an animation throttled to twelve
+// frames a second, so they describe a page that is no longer served.
+const STALE_TIER_KEYS = ["perf:flat", "perf:tier", "perf:tier:at"];
 
 function savedTier() {
   try {
     const t = parseInt(localStorage.getItem(PERF_TIER_KEY), 10);
-    if (t >= 0 && t <= 5) return t;
-    if (localStorage.getItem(PERF_FLAT_KEY) === "1") return 1;
+    if (t >= 0 && t <= 4) return t;
   } catch (err) {
     /* No storage: sky.js measures again once the overlay is up. */
   }
@@ -59,8 +59,8 @@ function setPerfLite(on) {
   // the blur back on for one that has already measured itself and said no.
   const tier = on ? 0 : savedTier();
   document.documentElement.classList.toggle("perf-flat", on || tier >= 1);
-  document.documentElement.classList.toggle("perf-calm", !on && tier >= 3);
-  document.documentElement.classList.toggle("perf-bare", !on && tier >= 4);
+  document.documentElement.classList.toggle("perf-calm", !on && tier >= 2);
+  document.documentElement.classList.toggle("perf-bare", !on && tier >= 3);
   // The switch is inverted against this flag: it offers the animated
   // background, which is precisely what the still tier takes away.
   const toggle = document.getElementById("effects-toggle");
@@ -68,7 +68,9 @@ function setPerfLite(on) {
   // sky.js owns the overlay itself -- fetching it, or taking it out again and
   // putting the whole picture back into the plate. It reads the class, so this
   // has to come after the toggle above.
-  if (window.CelestialSky) window.CelestialSky.sync();
+  // `true`: this function is only ever reached from the switch, so it always
+  // represents the visitor asking rather than the page deciding.
+  if (window.CelestialSky) window.CelestialSky.sync(true);
 }
 
 // The class itself is applied by the inline script in <head>, before anything
@@ -83,9 +85,9 @@ function setPerfLite(on) {
       // The machine's blur verdict goes with it. It is a measurement, and
       // measurements go stale -- a new graphics driver, or simply a better
       // machine than the one that was measured. ?lite=auto is the way back.
-      localStorage.removeItem(PERF_FLAT_KEY);
       localStorage.removeItem(PERF_TIER_KEY);
       localStorage.removeItem(PERF_TIER_AT_KEY);
+      STALE_TIER_KEYS.forEach(function (k) { localStorage.removeItem(k); });
       // Not a bare remove: perf-lite is the first rung's floor, so clearing the
       // machine's rung drops the class only if the visitor is not sitting in
       // the still tier, which has always been flat and must stay that way.
