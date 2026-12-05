@@ -8,11 +8,22 @@
 //
 // Which half the plate shows depends on whether the overlay is up. By default
 // it is the WHOLE picture, so a visitor who never turns motion on -- which is
-// everybody, until they do -- downloads one image and nothing else, and a
-// failed fetch or no JavaScript at all leaves the backdrop complete. When the
-// overlay goes in, `sky-split` goes on <html> in the same step and the plate
-// becomes the same sky with the overlay's layers taken out of it, so nothing is
-// ever drawn twice.
+// everybody, until they do -- downloads one image and nothing else, and no
+// JavaScript at all leaves the backdrop complete. When the overlay goes in,
+// `sky-split` goes on <html> in the same step and the plate becomes the same
+// sky with the overlay's layers taken out of it, so nothing is ever drawn
+// twice.
+//
+// One exception, and it is about weight rather than drawing. When motion is
+// already the saved preference the head bootstrap sets `sky-pending`, and the
+// stylesheet then starts from the stripped plate instead of the full one --
+// otherwise the full plate is fetched and then covered entirely by this
+// overlay and the sky beneath it. Being the largest of the three files it
+// usually arrives after the swap that discards it, so it is bought and never
+// even shown. The cost of skipping it is that the sky is briefly up with its
+// furniture not yet drawn, which is why `reveal` still fades the overlay in;
+// the saving is the full plate, 553KB at 2x. If the overlay never arrives, the
+// catch below clears the flag and the full plate comes back.
 //
 // Which parts move, and how fast, is the design's call and lives in style.css.
 // This file decides only what CSS cannot: which elements carry the per-element
@@ -284,8 +295,15 @@
         reveal();
       })
       ["catch"](function () {
-        // The full plate is still what is painted, so there is nothing to fall
-        // back to and nothing worth telling the visitor.
+        // Give the plate back its missing half. At load the stylesheet was
+        // told the overlay was coming (`sky-pending`) and went straight to the
+        // stripped sky to save fetching a full plate it would have covered --
+        // so unlike every other failure path here, this one has to undo
+        // something: without this the visitor keeps a sky with the furniture
+        // taken out of it and nothing drawn back. Clearing the flag re-selects
+        // the full plate, which is fetched now, late and only on this path.
+        // Still nothing worth telling the visitor.
+        html.classList.remove("sky-pending");
         if (pending === variant) pending = null;
       });
   }
@@ -302,6 +320,10 @@
   // And the reverse, in the reverse order, for the same reason.
   function teardown() {
     html.classList.remove("sky-split");
+    // The load-time flag goes too, so a later still->live switch takes the
+    // seamless path: full plate held (it is cached by then) until the overlay
+    // is ready, rather than a stripped sky waiting for it.
+    html.classList.remove("sky-pending");
     host.classList.remove("is-ready");
     host.textContent = "";
     loaded = null;

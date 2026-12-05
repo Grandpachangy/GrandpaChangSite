@@ -303,11 +303,32 @@ body::before {
   }
 }
 
-/* The second plate: sky, milky way and starfield, and nothing else. sky.js puts
-   `sky-split` on <html> in the same step that it appends the overlay, never
-   before, so there is no frame in which the furniture has been taken out of the
-   image but not yet drawn back. It is a third of the weight of the full plate,
-   because two thirds of that file was the line work the overlay now owns. */
+/* The second plate: sky, milky way and starfield, and nothing else. It is a
+   third of the weight of the full plate, because two thirds of that file was
+   the line work the overlay now owns.
+
+   Two classes select it, for two different reasons.
+
+   `sky-split` is sky.js's, set in the same step that it appends the overlay --
+   so on a still->live switch mid-session the furniture is never taken out of
+   the image without being drawn back on the same frame.
+
+   `sky-pending` is the head bootstrap's, set at load when motion is already
+   the saved preference. That one is purely about weight. Without it the
+   cascade picks the full plate, the browser spends 553KB on it at 2x, and then
+   this plate and the overlay cover every pixel of it -- and because it is the
+   largest of the three files it tends to arrive after the swap that discards
+   it, so those bytes buy nothing at all. The full plate is still what a
+   visitor who turns motion on mid-session keeps until the overlay is ready:
+   by then it is cached, so the seamless swap is free.
+
+   `sky-pending` carries a `:not(.perf-lite)` guard because the two can briefly
+   coexist: flip the switch to still before sky.js has run and there is no
+   overlay in flight for its teardown to tidy up, which would otherwise leave
+   the plate stripped with nothing drawn over it. `sky-split` needs no such
+   guard -- it must outlast perf-lite by exactly the frame teardown takes, or
+   the swap back stops being atomic. */
+html.sky-pending:not(.perf-lite) body::before,
 html.sky-split body::before {
   background-image:
     url("/celestial-sky-desktop.3b5929b6.jpg");
@@ -320,6 +341,7 @@ html.sky-split body::before {
 }
 
 @media (max-width: 600px) {
+  html.sky-pending:not(.perf-lite) body::before,
   html.sky-split body::before {
     background-image:
       url("/celestial-sky-mobile.302e04de.jpg");

@@ -124,7 +124,13 @@
       /* No storage, or a malformed value: the still default stands, which is
          the safe way to fail. */
     }
-    if (lite) document.documentElement.className += " perf-lite";
+    /* `sky-pending` says the overlay is on its way, so the stylesheet can go
+       straight to the stripped plate. Without it the full plate is fetched and
+       then covered -- 553KB at 2x, bought and thrown away. It is set only
+       here, at load: a visitor who turns motion on later already has the full
+       plate cached, and holding it until the overlay is ready is what makes
+       that swap seamless. sky.js clears the flag if the overlay never comes. */
+    document.documentElement.className += lite ? " perf-lite" : " sky-pending";
   </script>
 </head>
 <body>
