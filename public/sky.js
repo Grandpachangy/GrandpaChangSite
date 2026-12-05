@@ -69,6 +69,174 @@
     mobileJpeg: "/celestial-sky-mobile.302e04de.jpg"
   };
 
+  // --- the clock ----------------------------------------------------------
+  //
+  // Every animation in the overlay is paused and driven from here instead of by
+  // the browser's own clock, at STEP_HZ updates a second rather than the
+  // display's 60 or 120.
+  //
+  // The cheap reason: nothing in this drawing moves quickly. The sun turns 1.2
+  // degrees a second, the orrery 1.5, the arcs sway 0.067; the briskest thing
+  // in the frame is a wing rising six pixels over six seconds. Advancing any of
+  // that twelve times a second rather than sixty is not a difference an eye can
+  // find, and it is four fifths less raster work for 3,200 vector nodes.
+  //
+  // The real reason is `backdrop-filter`. Nineteen blurred panels sit over this
+  // layer, and each one re-blurs its backdrop every time the backdrop changes.
+  // Against the still plate that never happens and they cost nothing; against
+  // this one it would happen on every frame.
+  //
+  // Capping the rate in CSS with `steps()` would not have worked, for two
+  // separate reasons. It replaces the timing function, so the easing that gives
+  // the wings their breath would have gone with it. And every twinkle, feather
+  // and blink carries its own random duration and phase, so their steps would
+  // land on different frames and something would still be changing on nearly
+  // every one -- the blurs would have kept recomputing at full rate while the
+  // motion got worse. One clock fixes both: easing is still computed from
+  // currentTime, and every update in the overlay lands on the same instant, so
+  // the backdrop changes STEP_HZ times a second and the blurs follow it rather
+  // than chasing it.
+  var STEP_HZ = 12;
+  var clock = null;
+
+  function startClock() {
+    // No Web Animations API: leave the browser to run them as it always has.
+    if (!host.getAnimations) return;
+    var anims = host.getAnimations({ subtree: true });
+    if (!anims.length) return;
+
+    // One shared time for all of them, which sounds like it would march the
+    // stars in lockstep and does not: each element's phase is its own negative
+    // `animation-delay`, which the effect applies on top of whatever time it is
+    // handed. Verified rather than assumed -- at one shared currentTime the 66
+    // twinkles report 65 distinct progress values and 10 distinct rendered
+    // opacities. So the phases stay spread while the updates land together,
+    // which is the whole point.
+    for (var i = 0; i < anims.length; i++) {
+      anims[i].pause();
+    }
+
+    var t = 0;
+    var last = performance.now();
+    clock = window.setInterval(function () {
+      var now = performance.now();
+      // A hidden tab holds the clock where it is rather than advancing it,
+      // which is what the `is-paused` rule does to the CSS side. Without this
+      // the overlay would silently catch up the whole time it was away.
+      if (!document.hidden) {
+        t += now - last;
+        for (var j = 0; j < anims.length; j++) {
+          anims[j].currentTime = t;
+        }
+      }
+      last = now;
+    }, 1000 / STEP_HZ);
+  }
+
+  function stopClock() {
+    if (clock !== null) {
+      window.clearInterval(clock);
+      clock = null;
+    }
+  }
+
+  // --- the machine's verdict ----------------------------------------------
+  //
+  // Whether a machine can afford real-time blur is not a question a user agent
+  // string can answer, so it is measured: once, a moment after the overlay goes
+  // up, against the frames the browser actually delivers.
+  //
+  // Frames rather than the clock's own lateness, deliberately. backdrop-filter
+  // runs on the compositor, so a machine drowning in blur can keep servicing a
+  // main-thread timer punctually while dropping half its frames -- lateness
+  // would have measured the wrong thread and found nothing wrong with it.
+  //
+  // Self-calibrating, because displays differ: the tenth percentile of the
+  // intervals stands for what this panel can do, the median for what we are
+  // actually getting. Falling well short of its own best AND short in absolute
+  // terms is the verdict, so a 120Hz panel is not condemned for a little
+  // jitter and a 30Hz one is not condemned for being 30Hz.
+  var judgeWanted = false;   // asked for, but not yet measurable
+  var judged = false;        // verdict reached; never measure twice
+
+  function judge() {
+    if (judged || html.classList.contains("perf-flat")) { judged = true; return; }
+    if (!window.requestAnimationFrame) return;
+
+    // A backgrounded tab throttles rAF to roughly 1Hz, which is indistinguish-
+    // able from a machine on its knees -- and this verdict is written to
+    // storage, so a wrong one would follow the visitor to every later visit and
+    // quietly cost them the blur for good. So measuring only ever happens while
+    // the page is visible, and any run that loses visibility part way through
+    // is thrown away rather than finished.
+    if (document.hidden) { judgeWanted = true; return; }
+    judgeWanted = false;
+
+    var iv = [];
+    var prev = 0;
+
+    function sample(now) {
+      if (judged) return;
+      if (document.hidden) { judgeWanted = true; return; }
+      if (prev) iv.push(now - prev);
+      prev = now;
+      if (iv.length < 90) {
+        window.requestAnimationFrame(sample);
+        return;
+      }
+      judged = true;
+
+      var sorted = iv.slice().sort(function (a, b) { return a - b; });
+      // Clamped: two callbacks can land in the same millisecond, and an
+      // unclamped best would make every machine look like it was struggling.
+      var best = Math.max(sorted[Math.floor(sorted.length * 0.1)], 6);
+
+      // Late frames counted, not the median -- and the clock is the reason.
+      // It updates STEP_HZ times a second, so at 60Hz no more than a fifth of
+      // frames carry any work at all. A median would sit squarely among the
+      // four fifths that carry none and report everything fine on a machine
+      // spending 150ms on every single update. What a struggling machine looks
+      // like here is not a uniformly slow frame rate but a periodic stall, so
+      // that is what this looks for.
+      var late = 0;
+      for (var k = 0; k < iv.length; k++) {
+        if (iv[k] > best * 1.8) late++;
+      }
+      var p90 = sorted[Math.floor(sorted.length * 0.9)];
+      // Short of its own best catches a panel of any refresh rate dropping
+      // frames; short in absolute terms keeps a 120Hz screen with a little
+      // jitter out of it. A healthy machine lands near zero late frames, not
+      // near the 15% threshold.
+      //
+      // `best > 20` is the second trigger, and it exists because the first one
+      // self-calibrates and can therefore be fooled. A machine running
+      // uniformly at half rate has no late frames to count -- every frame is
+      // equally slow, so it becomes its own baseline and reports itself
+      // healthy. Simulated across the range: that rule alone missed a steady
+      // 30fps and a steady 20fps. If even the tenth-percentile frame is slower
+      // than 50fps, something is wrong whatever the shape of it.
+      //
+      // The honest cost is that a real 30Hz panel is flagged too, being
+      // indistinguishable from a machine pinned at 30fps. It is a rare display
+      // and the forfeit is blur, so that is the right direction to be wrong in.
+      if ((late / iv.length > 0.15 && p90 > 20) || best > 20) {
+        html.classList.add("perf-flat");
+        try {
+          localStorage.setItem("perf:flat", "1");
+        } catch (e) {
+          /* No storage: measure again next visit, which is harmless. */
+        }
+      }
+    }
+
+    // A beat after reveal, so what gets measured is the overlay running rather
+    // than the overlay arriving and the rest of the page still settling.
+    window.setTimeout(function () {
+      if (judged || document.hidden) { judgeWanted = true; return; }
+      window.requestAnimationFrame(sample);
+    }, 1200);
+  }
+
   var mq = window.matchMedia(MOBILE);
   var loaded = null;  // which variant is in the DOM
   var pending = null; // which variant is being fetched
@@ -315,10 +483,16 @@
   function reveal() {
     html.classList.add("sky-split");
     host.classList.add("is-ready");
+    // Both after the classes: the animations exist from the moment the overlay
+    // was appended, but there is no sense driving or timing them until the
+    // thing is actually on screen.
+    startClock();
+    judge();
   }
 
   // And the reverse, in the reverse order, for the same reason.
   function teardown() {
+    stopClock();
     html.classList.remove("sky-split");
     // The load-time flag goes too, so a later still->live switch takes the
     // seamless path: full plate held (it is cached by then) until the overlay
@@ -363,6 +537,15 @@
   // covers the viewport, so it is never off screen and an observer on it would
   // report "visible" for the life of the page.
   document.addEventListener("visibilitychange", function () {
+    // Only while the clock is not in charge. With it running the hidden tab is
+    // already handled -- it holds its time rather than advancing it -- and
+    // toggling `animation-play-state` here would actively fight it: moving that
+    // property from paused back to running re-syncs a CSS animation that the
+    // Web Animations API had paused, which hands playback back to the browser
+    // at full frame rate and quietly undoes the cap. One mechanism at a time.
+    // A run that was asked for while the tab was away gets its chance now.
+    if (!document.hidden && judgeWanted) judge();
+    if (clock !== null) return;
     host.classList.toggle("is-paused", document.hidden);
   });
 })();

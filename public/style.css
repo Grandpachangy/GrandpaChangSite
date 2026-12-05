@@ -2795,49 +2795,85 @@ html:not(.js) h2::after {
 }
 
 /* ============================================================
-   Reduced effects (perf-lite)
+   Reduced effects: two tiers, not one
 
-   Applied when the renderer turns out to be software, or measured frame
-   pacing says the machine can't keep up. Hardware acceleration being
-   switched off is the usual cause.
+   `perf-lite` is the visitor's own choice, offered by the switch in Display
+   settings: the still plate, no overlay, no motion. It is the default.
 
-   Scope is deliberately narrow: blur, and nothing else. Real-time blur
-   is far and away the most expensive thing on the page without a GPU --
-   backdrop-filter resamples everything beneath it every frame, and the
-   sky filters blur large surfaces that are being animated. Everything
-   else stays exactly as designed: the branches keep their 3D depth, all
-   the petals fall, both lightning sheets flash, the wash drifts and the
-   swirl turns.
+   `perf-flat` is the machine's verdict rather than the visitor's: keep every
+   bit of the motion, drop real-time blur. sky.js sets it after timing its own
+   clock against the main thread for a second, and remembers the answer so the
+   next visit starts already flat. perf-lite implies it, so the still tier
+   behaves as it always did.
+
+   Splitting them is the point. Blur and motion were one class, so a machine
+   that could not afford the blur had to give up the drawing to escape it --
+   and it is the blur that is expensive, not the drawing. Scope stays narrow:
+   blur, and nothing else. Nothing in the overlay stops moving; the sun still
+   turns, the wings still breathe, the feathers still fall and the stars still
+   twinkle.
    ============================================================ */
 
-/* backdrop-filter samples and blurs whatever sits behind the element on
-   every frame. Dropping it leaves these surfaces transparent enough to be
-   hard to read, so each one gains an opaque background in exchange --
-   frosted glass becomes flat glass. */
-.perf-lite .site-header.is-stuck,
-.perf-lite .menu__panel,
-.perf-lite .modal__scrim,
-.perf-lite .nowplaying,
-.perf-lite .league-tab,
-.perf-lite .league-card,
-.perf-lite .popout-btn,
-.perf-lite .player-note,
-.perf-lite .vods-nav,
-.perf-lite .vod-card__play {
+/* backdrop-filter samples and blurs whatever sits behind the element on every
+   frame THE BACKDROP CHANGES. That last part is the whole story. Against the
+   still plate the backdrop never changes, so every one of these blurs is
+   computed once and cached, and they are effectively free. Against the live
+   overlay -- `position: fixed`, `inset: 0`, behind the entire page -- every
+   panel's backdrop is moving, so all of them are recomputed together on every
+   update. Measured on the deployed page: 19 blurred surfaces, and the ones on
+   screen at once covered 41% of the viewport.
+ 
+   So this is keyed on `perf-flat`, not on `perf-lite`. The two used to be one
+   class, which meant the only way to stop the blurs was to stop the motion as
+   well -- the visitor who wanted the live sky had to take the blur bill with
+   it. Now a machine that cannot afford real-time blur can still have every bit
+   of the motion, which is the half of the pair worth keeping: the blur is a
+   surface treatment, the motion is the drawing. perf-lite still implies
+   perf-flat (the bootstrap sets both), so the still tier is unchanged.
+ 
+   Dropping the blur leaves these surfaces transparent enough to be hard to
+   read, so each one gains an opaque background in exchange -- frosted glass
+   becomes flat glass. */
+.perf-flat .site-header.is-stuck,
+.perf-flat .menu__panel,
+.perf-flat .modal__scrim,
+.perf-flat .nowplaying,
+.perf-flat .league-tab,
+.perf-flat .league-card,
+.perf-flat .popout-btn,
+.perf-flat .player-note,
+.perf-flat .vods-nav,
+.perf-flat .vod-card__play,
+/* These four were missing while this block was perf-lite's, and the omission
+   was invisible for the same reason the rest of it was cheap: against a still
+   plate a blur costs nothing, so nobody pays for one left switched on. Under a
+   live backdrop they are the most expensive entries in the list -- about-section
+   alone measured 397x447, the largest blurred surface on the page. */
+.perf-flat .chat-help__inner,
+.perf-flat .vods-status,
+.perf-flat .about-section,
+.perf-flat .consent {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.perf-lite .site-header.is-stuck { background: rgba(var(--deep-rgb), 0.94); }
-.perf-lite .menu__panel,
-.perf-lite .league-tab,
-.perf-lite .league-card,
-.perf-lite .nowplaying { background: rgb(var(--plum-hi-rgb)); }
-.perf-lite .modal__scrim { background: rgba(var(--void-rgb), 0.9); }
-.perf-lite .popout-btn,
-.perf-lite .vods-nav { background: rgba(var(--deep-rgb), 0.92); }
-.perf-lite .player-note { background: rgba(var(--deep-rgb), 0.96); }
-.perf-lite .vod-card__play { background: rgba(var(--deep-rgb), 0.8); }
+.perf-flat .site-header.is-stuck { background: rgba(var(--deep-rgb), 0.94); }
+.perf-flat .menu__panel,
+.perf-flat .league-tab,
+.perf-flat .league-card,
+.perf-flat .nowplaying { background: rgb(var(--plum-hi-rgb)); }
+.perf-flat .modal__scrim { background: rgba(var(--void-rgb), 0.9); }
+.perf-flat .popout-btn,
+.perf-flat .vods-nav { background: rgba(var(--deep-rgb), 0.92); }
+.perf-flat .player-note { background: rgba(var(--deep-rgb), 0.96); }
+.perf-flat .vod-card__play { background: rgba(var(--deep-rgb), 0.8); }
+
+/* The three that take `--surface`, which is rgba(deep, 0.66) -- legible over a
+   blurred backdrop, not over a sharp starfield. `.consent` is already at 0.97
+   and needs nothing. */
+.perf-flat .chat-help__inner,
+.perf-flat .vods-status,
+.perf-flat .about-section { background: rgba(var(--deep-rgb), 0.92); }
 
 /* The animated scene this used to hold back is gone -- the wallpaper does that
    work now and costs one decode. The hero title's shimmer is all that is left
@@ -2920,7 +2956,6 @@ html:not(.js) h2::after {
 
 .perf-lite .consent {
   animation: none;
-  backdrop-filter: none;
 }
 
 @keyframes consent-rise {

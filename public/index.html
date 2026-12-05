@@ -112,6 +112,7 @@
   <script>
     document.documentElement.className += " js";
     var lite = true;
+    var flat = false;
     try {
       var p = new URLSearchParams(location.search).get("lite");
       if (p === "1" || p === "0") {
@@ -120,6 +121,11 @@
         var choice = localStorage.getItem("perf:choice");
         if (choice !== null) lite = choice === "1";
       }
+      /* sky.js's verdict from an earlier visit: this machine could not hold its
+         frame rate with real-time blur over a moving backdrop. Read here so the
+         first paint is already flat, rather than blurring for a second and then
+         stopping, which is the one thing more noticeable than not blurring. */
+      flat = localStorage.getItem("perf:flat") === "1";
     } catch (e) {
       /* No storage, or a malformed value: the still default stands, which is
          the safe way to fail. */
@@ -130,7 +136,13 @@
        here, at load: a visitor who turns motion on later already has the full
        plate cached, and holding it until the overlay is ready is what makes
        that swap seamless. sky.js clears the flag if the overlay never comes. */
-    document.documentElement.className += lite ? " perf-lite" : " sky-pending";
+    /* `perf-flat` drops real-time blur and nothing else. perf-lite implies it,
+       because the still tier has always dropped the blur, and keying the CSS on
+       the one class keeps that list of panels in a single place. Above that it
+       is the machine's own verdict and has nothing to do with the switch. */
+    document.documentElement.className += lite
+      ? " perf-lite perf-flat"
+      : (flat ? " sky-pending perf-flat" : " sky-pending");
   </script>
 </head>
 <body>

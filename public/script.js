@@ -18,6 +18,9 @@ const parentHost = window.location.hostname || "localhost";
 // ---------------------------------------------------------------------------
 // An explicit choice, kept forever. Absent means "use the default".
 const PERF_CHOICE_KEY = "perf:choice";
+// Written by sky.js, read here and by the inline head script. Not a preference:
+// it is what this machine measured about itself.
+const PERF_FLAT_KEY = "perf:flat";
 
 const perfParam = new URLSearchParams(location.search).get("lite");
 
@@ -27,6 +30,19 @@ function isPerfLite() {
 
 function setPerfLite(on) {
   document.documentElement.classList.toggle("perf-lite", on);
+  // perf-flat is the blur tier, and perf-lite is its floor: still has always
+  // been flat. Above that floor it belongs to the machine rather than to the
+  // visitor, so switching the motion back on must not switch the blur back on
+  // for one that has already measured itself and said it cannot afford it.
+  let flat = on;
+  if (!on) {
+    try {
+      flat = localStorage.getItem(PERF_FLAT_KEY) === "1";
+    } catch (err) {
+      /* No storage: sky.js will measure again once the overlay is up. */
+    }
+  }
+  document.documentElement.classList.toggle("perf-flat", flat);
   // The switch is inverted against this flag: it offers the animated
   // background, which is precisely what the still tier takes away.
   const toggle = document.getElementById("effects-toggle");
@@ -46,6 +62,14 @@ function setPerfLite(on) {
       localStorage.setItem(PERF_CHOICE_KEY, perfParam);
     } else if (perfParam === "auto") {
       localStorage.removeItem(PERF_CHOICE_KEY);
+      // The machine's blur verdict goes with it. It is a measurement, and
+      // measurements go stale -- a new graphics driver, or simply a better
+      // machine than the one that was measured. ?lite=auto is the way back.
+      localStorage.removeItem(PERF_FLAT_KEY);
+      // Not a bare remove: perf-lite is perf-flat's floor, so clearing the
+      // machine's verdict drops the class only if the visitor is not sitting in
+      // the still tier, which has always been flat and must stay that way.
+      document.documentElement.classList.toggle("perf-flat", isPerfLite());
     }
   } catch (err) {
     /* Without storage the choice simply lasts for this page view. */
