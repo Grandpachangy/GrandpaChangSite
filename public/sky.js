@@ -95,6 +95,67 @@
   // keep up. It never reduces the rate -- a low rate is the very thing being
   // complained about, so trading frames for work is trading away the goal.
 
+  // --- is anything accelerating this? -------------------------------------
+  //
+  // With hardware acceleration switched off, the browser rasterises every frame
+  // on the CPU, and a viewport-sized vector layer is the worst possible thing
+  // to ask it for. Measured on this machine with Chrome's GPU disabled, at
+  // 1440x900:
+  //
+  //   everything, blur on ....  15fps   median frame 65.7ms
+  //   blur off ...............  18fps   median frame 50.1ms
+  //   no twinkles or feathers   17fps   median frame 65.7ms
+  //   only the figure + wings   29fps   median frame 33.4ms
+  //   the still plate ........  59fps   median frame 16.7ms
+  //
+  // Read the middle two rows together: cutting the motion from 149 animations
+  // to 15 changed nothing at all. The cost is not how much moves, it is
+  // re-rastering a screen-sized drawing in software every time anything does.
+  // So the ladder has no useful rung here -- only its floor is smooth, and
+  // walking down to it one rung at a time would take the better part of a
+  // minute of exactly the lag we are trying to avoid.
+  //
+  // Hence asking outright instead of measuring. No WebGL context at all is what
+  // a browser with acceleration off actually reports (verified: `webgl: false`
+  // with --disable-gpu, `ANGLE Metal Renderer: Apple M5` with it on), and the
+  // named software rasterisers cover the case where a context exists but
+  // nothing is driving it.
+  //
+  // This is a default, not a veto. It is consulted only when motion is wanted,
+  // so the still majority never pays for it; a visitor who asks for the sky
+  // anyway still gets it, and the governor still has the last word.
+  var swVerdict = null;
+
+  function softwareRendering() {
+    if (swVerdict !== null) return swVerdict;
+    swVerdict = false;
+    try {
+      var canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      var gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (!gl) {
+        // No context to be had. Acceleration is off, or so thoroughly blocked
+        // that it comes to the same thing.
+        swVerdict = true;
+      } else {
+        var name = "";
+        var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) name = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+        if (!name) name = String(gl.getParameter(gl.RENDERER) || "");
+        swVerdict = /swiftshader|llvmpipe|software|basic render/i.test(name);
+        // Hand the context back rather than leaving it to the collector; some
+        // drivers are slow to release one and we only wanted to read a string.
+        var lose = gl.getExtension("WEBGL_lose_context");
+        if (lose) lose.loseContext();
+      }
+    } catch (e) {
+      // Blocked, or no canvas. Not evidence of anything, so claim nothing and
+      // leave it to the governor, which measures rather than asks.
+      swVerdict = false;
+    }
+    return swVerdict;
+  }
+
   // --- the governor -------------------------------------------------------
   //
   // What this is for: making the page smooth rather than hoping it is. Which
@@ -279,7 +340,16 @@
           // Two bad windows back to back is a machine; one is weather.
           if (++bad >= RUNGS[Math.min(tier, RUNGS.length - 1)].need) {
             bad = 0;
-            stepDown();
+            // `best` is the tenth percentile, so best > 40ms means nine frames
+            // in ten took longer than 40ms across the whole window -- not a
+            // stall but a machine that is nowhere near able to draw this, and
+            // no rung between here and the floor will save it. Stepping one at
+            // a time would spend half a minute proving that. Go to the floor.
+            if (best > 40) {
+              while (tier < LAST_RUNG) stepDown();
+            } else {
+              stepDown();
+            }
             if (stalled) { watching = false; return; }
             settle = 0;
             prev = 0;
@@ -701,6 +771,21 @@
   tier = readTier();
   if (tier >= LAST_RUNG) stalled = true;
   applyTier();
+
+  // Asked before the overlay is reached for, and only if it would be. A machine
+  // rasterising in software goes straight to the floor: `sky-pending` has to
+  // come off with it, because the head script set it expecting an overlay that
+  // is now never coming, and without that the visitor keeps a sky with its sun
+  // and compass cut out and nothing drawn back. The verdict is saved, so the
+  // next visit is right from the first paint rather than after a swap -- and it
+  // is re-asked every visit, so turning acceleration back on simply works.
+  if (!stalled && motionWanted() && softwareRendering()) {
+    tier = LAST_RUNG;
+    stalled = true;
+    saveTier();
+    applyTier();
+    html.classList.remove("sky-pending");
+  }
 
   sync();
 
