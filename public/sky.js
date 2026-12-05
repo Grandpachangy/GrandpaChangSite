@@ -97,7 +97,35 @@
   // the backdrop changes STEP_HZ times a second and the blurs follow it rather
   // than chasing it.
   var STEP_HZ = 12;
+
+  // And slower still while the visitor is actually doing something. A hover, a
+  // scroll or a keypress has to repaint whatever it touched, and every backdrop
+  // update in the same stretch is competing with it for the same thread -- which
+  // is what makes a page with a live backdrop feel heavy to use rather than
+  // merely heavy to look at. Nothing here moves fast enough to notice being
+  // sampled four times a second for the fifth of a second after a mouse moves:
+  // the quickest thing in the frame is a wing rising six pixels over six
+  // seconds. The clock still keeps wall-clock pace; only how often it is read
+  // changes, so the drawing is never behind where it should be.
+  var BUSY_HZ = 4;
+  var BUSY_MS = 200;
+
   var clock = null;
+  var lastInput = 0;
+
+  function noteInput() {
+    lastInput = performance.now();
+  }
+
+  // Passive, and on the capture phase, so none of this can delay or interfere
+  // with the page's own handling of the same events.
+  (function watchInput() {
+    var opts = { passive: true, capture: true };
+    var events = ["pointermove", "pointerdown", "wheel", "scroll", "keydown", "touchstart"];
+    for (var i = 0; i < events.length; i++) {
+      window.addEventListener(events[i], noteInput, opts);
+    }
+  })();
 
   function startClock() {
     // No Web Animations API: leave the browser to run them as it always has.
@@ -118,15 +146,25 @@
 
     var t = 0;
     var last = performance.now();
+    var applied = 0;
     clock = window.setInterval(function () {
       var now = performance.now();
       // A hidden tab holds the clock where it is rather than advancing it,
       // which is what the `is-paused` rule does to the CSS side. Without this
       // the overlay would silently catch up the whole time it was away.
       if (!document.hidden) {
+        // Time always advances, so the drawing stays where the wall clock says
+        // it should be; what the gap below decides is only how often that time
+        // is read out onto the elements.
         t += now - last;
-        for (var j = 0; j < anims.length; j++) {
-          anims[j].currentTime = t;
+        var gap = (now - lastInput < BUSY_MS) ? 1000 / BUSY_HZ : 1000 / STEP_HZ;
+        // The millisecond of slack keeps a tick that lands a hair early from
+        // being dropped and halving the effective rate.
+        if (now - applied >= gap - 1) {
+          for (var j = 0; j < anims.length; j++) {
+            anims[j].currentTime = t;
+          }
+          applied = now;
         }
       }
       last = now;
@@ -384,6 +422,57 @@
     }
   }
 
+  // --- the grain ----------------------------------------------------------
+  //
+  // `film-grain` is the top of the drawing and the only group in the overlay
+  // that does not move: a viewport-sized rect under a fractalNoise filter, with
+  // a viewport-sized vignette rect over it. Nothing animates either one -- but
+  // while they sat in the animated SVG they were two full-frame rects in the
+  // paint of a layer that invalidates on every update, and the one under
+  // feTurbulence is the most expensive thing in the file to rasterise.
+  //
+  // So they are lifted into a layer of their own, which never invalidates and
+  // whose filter therefore evaluates once instead of being exposed to the
+  // animation at all. The markup is moved rather than rebuilt, so the drawing
+  // is identical to the source's. The new layer keeps the overlay's viewBox and
+  // `xMidYMid slice`, which is what holds every layer on one grid, and takes
+  // the same z-index as the overlay while sitting later in the DOM -- so it
+  // paints above the overlay and still below the veil at -1, which is precisely
+  // where film-grain was in the source's own paint order.
+  var SVG_URI = "http://www.w3.org/2000/svg";
+  var grainHost = null;
+
+  function liftGrain(node) {
+    var grain = node.querySelector('[id="film-grain"]');
+    if (!grain) return;
+
+    if (!grainHost) {
+      grainHost = document.createElement("div");
+      grainHost.className = "sky-grain";
+      grainHost.setAttribute("aria-hidden", "true");
+      host.parentNode.insertBefore(grainHost, host.nextSibling);
+    }
+
+    var svg = document.createElementNS(SVG_URI, "svg");
+    svg.setAttribute("viewBox", node.getAttribute("viewBox") || "");
+    svg.setAttribute("preserveAspectRatio",
+      node.getAttribute("preserveAspectRatio") || "xMidYMid slice");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+
+    // The filter is moved across rather than copied, so there is never a second
+    // element in the document answering to #grain. Nothing left in the overlay
+    // references it -- the only other filtered element uses #blur4.
+    var defs = document.createElementNS(SVG_URI, "defs");
+    var filter = node.querySelector('[id="grain"]');
+    if (filter) defs.appendChild(filter);
+    svg.appendChild(defs);
+    svg.appendChild(grain);
+
+    grainHost.textContent = "";
+    grainHost.appendChild(svg);
+  }
+
   // --- the stripped plate -----------------------------------------------
 
   // Warm the plate that `sky-split` is about to ask for, so the swap lands on
@@ -442,6 +531,10 @@
         node.setAttribute("aria-hidden", "true");
         node.setAttribute("focusable", "false");
 
+        // Before the animate* calls and before the append: the grain should
+        // never have been in this layer, so it never goes in.
+        liftGrain(node);
+
         animateSparkles(node);
         animateConstellations(node);
         animateFeathers(node);
@@ -483,6 +576,7 @@
   function reveal() {
     html.classList.add("sky-split");
     host.classList.add("is-ready");
+    if (grainHost) grainHost.classList.add("is-ready");
     // Both after the classes: the animations exist from the moment the overlay
     // was appended, but there is no sense driving or timing them until the
     // thing is actually on screen.
@@ -500,6 +594,10 @@
     html.classList.remove("sky-pending");
     host.classList.remove("is-ready");
     host.textContent = "";
+    if (grainHost) {
+      grainHost.classList.remove("is-ready");
+      grainHost.textContent = "";
+    }
     loaded = null;
     pending = null;
   }

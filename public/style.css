@@ -435,6 +435,29 @@ body::after {
   height: 100%;
 }
 
+/* The grain, lifted out of the overlay by sky.js -- see `liftGrain` for why.
+   Same z-index as the overlay rather than -1, because -1 is the veil and the
+   grain belongs under it: later in the DOM at the same level is what puts it
+   above the overlay without climbing over the veil. Revealed on the same frame
+   as the overlay, so the drawing is never briefly missing its top. */
+.sky-grain {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.sky-grain.is-ready {
+  opacity: 1;
+}
+
+.sky-grain svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* Every group that turns does so about a point in viewBox units, not in CSS
    pixels, so each one needs its box read from the viewBox. The brief fixes the
    five pivots below by hand -- a wing turns at the shoulder, which is nowhere
