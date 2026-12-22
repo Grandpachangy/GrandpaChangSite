@@ -736,6 +736,32 @@
     return mq.matches ? "mobile" : "desktop";
   }
 
+  // Set when the visitor presses the switch against a floor they have already
+  // been put on. The check below is a default, not a veto: it answers the
+  // first time, and after that the person asking gets the benefit of the doubt
+  // and the governor -- which measures rather than asks -- has the last word.
+  var overridden = false;
+
+  // The floor, chosen without measuring. Asked wherever motion starts being
+  // wanted rather than only at init: the backdrop ships off, so on a first
+  // visit init has nothing to decide and the switch is where the question
+  // actually arises. That was the one path that loaded the whole overlay onto
+  // a machine no rung above the floor can help, and then spent half a minute
+  // of visible lag walking down to the floor it could have started on.
+  function floorIfSoftware() {
+    if (stalled || overridden || !motionWanted()) return false;
+    if (!softwareRendering()) return false;
+    tier = LAST_RUNG;
+    stalled = true;
+    saveTier();
+    applyTier();
+    // The head script set this expecting an overlay that is now never coming;
+    // without clearing it the visitor keeps a sky with its sun and compass cut
+    // out and nothing drawn back.
+    html.classList.remove("sky-pending");
+    return true;
+  }
+
   // `asked` means the visitor just moved the switch, as opposed to the page
   // working out what to do at load.
   function sync(asked) {
@@ -746,7 +772,8 @@
     // If the machine really cannot hold it, the governor is still watching and
     // will put it back on the floor within seconds -- but that is a measurement
     // answering a request, rather than a verdict refusing to hear one.
-    if (asked && stalled) {
+    if (asked && stalled && motionWanted()) {
+      overridden = true;
       stalled = false;
       if (tier >= LAST_RUNG) {
         tier = LAST_RUNG - 1;
@@ -754,8 +781,10 @@
         applyTier();
       }
     }
-    if (motionWanted()) load(pick());
-    else if (loaded || pending) teardown();
+    if (motionWanted()) {
+      if (floorIfSoftware()) return;
+      load(pick());
+    } else if (loaded || pending) teardown();
   }
 
   // The settings switch calls this. Everything else about the preference --
@@ -772,21 +801,10 @@
   if (tier >= LAST_RUNG) stalled = true;
   applyTier();
 
-  // Asked before the overlay is reached for, and only if it would be. A machine
-  // rasterising in software goes straight to the floor: `sky-pending` has to
-  // come off with it, because the head script set it expecting an overlay that
-  // is now never coming, and without that the visitor keeps a sky with its sun
-  // and compass cut out and nothing drawn back. The verdict is saved, so the
+  // sync() asks floorIfSoftware() before it reaches for the overlay, so this
+  // covers the load path and the switch alike. The verdict is saved, so the
   // next visit is right from the first paint rather than after a swap -- and it
   // is re-asked every visit, so turning acceleration back on simply works.
-  if (!stalled && motionWanted() && softwareRendering()) {
-    tier = LAST_RUNG;
-    stalled = true;
-    saveTier();
-    applyTier();
-    html.classList.remove("sky-pending");
-  }
-
   sync();
 
   // The two drawings have different viewBoxes and different pivot points, so
