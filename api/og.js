@@ -22,6 +22,24 @@ const OFFLINE_CARD = "/og-offline.jpg";
 // rather serve the offline card at once than risk the preview being dropped.
 const TWITCH_BUDGET_MS = 1500;
 
+// A ceiling on something going wrong upstream, as in api/img.js. The cards are
+// a couple of hundred kilobytes.
+const MAX_CARD_BYTES = 5 * 1024 * 1024;
+
+// The card is a static file on this same deployment, so where it lives is ours
+// to know rather than the request's to tell us. x-forwarded-host and Host both
+// arrive from outside: trusting them let a crafted header point the fetch below
+// at another server and have its bytes served back under this origin, as the
+// site's own link preview. VERCEL_URL is the deployment's real host; the
+// allowlist is the fallback for running this anywhere that does not set it.
+const SITE_HOSTS = new Set(["grandpachang.com", "www.grandpachang.com"]);
+
+function ownOrigin(req) {
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  const host = req.headers["x-forwarded-host"] || req.headers.host;
+  return SITE_HOSTS.has(host) ? `https://${host}` : null;
+}
+
 async function isLive() {
   try {
     const result = await Promise.race([
@@ -49,10 +67,9 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
   res.setHeader("Content-Type", "image/jpeg");
 
-  const host = req.headers["x-forwarded-host"] || req.headers.host;
-  const proto = req.headers["x-forwarded-proto"] || "https";
+  const origin = ownOrigin(req);
 
-  if (!host) {
+  if (!origin) {
     res.status(302).setHeader("Location", card);
     res.end();
     return;
@@ -61,9 +78,19 @@ module.exports = async (req, res) => {
   try {
     // Served as bytes rather than as a redirect: every scraper can read an
     // image, not every scraper follows a redirect to one.
-    const upstream = await fetch(`${proto}://${host}${card}`);
+    const upstream = await fetch(`${origin}${card}`);
     if (!upstream.ok) throw new Error(`card fetch failed: ${upstream.status}`);
+    // Only an image goes back out, and only one of a sane size -- both checks
+    // as in api/img.js. Without them the body was buffered whole before
+    // anything about it had been established.
+    const type = upstream.headers.get("content-type") || "";
+    if (!type.startsWith("image/")) throw new Error(`card is not an image: ${type}`);
+    const declared = Number(upstream.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > MAX_CARD_BYTES) {
+      throw new Error(`card too large: ${declared}`);
+    }
     const body = Buffer.from(await upstream.arrayBuffer());
+    if (body.length > MAX_CARD_BYTES) throw new Error(`card too large: ${body.length}`);
     res.setHeader("Content-Length", String(body.length));
     if (req.method === "HEAD") {
       res.status(200).end();
