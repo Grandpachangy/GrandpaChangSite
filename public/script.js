@@ -735,8 +735,9 @@ async function renderMedia() {
   }
 }
 
+// aria-pressed carries the state and the stylesheet selects on it, so there
+// is no second class saying the same thing in a place that can drift.
 function setPressed(btn, on) {
-  btn.classList.toggle("is-on", on);
   btn.setAttribute("aria-pressed", on ? "true" : "false");
 }
 

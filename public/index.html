@@ -415,17 +415,22 @@
       <div class="media-head">
         <h2 id="media-title">Recent VODs</h2>
         <!-- Pressed buttons rather than a tablist: there is one carousel, and
-             a tablist promises a panel per tab. -->
-        <div class="seg" role="group" aria-label="Show VODs or clips">
-          <button type="button" class="seg__btn is-on" id="media-vods" aria-pressed="true">VODs</button>
-          <button type="button" class="seg__btn" id="media-clips" aria-pressed="false">Clips</button>
+             a tablist promises a panel per tab. Carrying the header's own
+             classes so these read as the same furniture. -->
+        <div class="media-switch" role="group" aria-label="Show VODs or clips">
+          <button type="button" class="twitch-link nav-btn" id="media-vods" aria-pressed="true">
+            <span class="menu__mark" aria-hidden="true">▶</span>VODs
+          </button>
+          <button type="button" class="twitch-link nav-btn" id="media-clips" aria-pressed="false">
+            <span class="menu__mark" aria-hidden="true">✦</span>Clips
+          </button>
         </div>
         <!-- Only meaningful while clips are showing, so it is not in the way
              the rest of the time. -->
-        <div class="seg seg--range" id="clip-range" role="group" aria-label="Clip time range" hidden>
-          <button type="button" class="seg__btn" data-range="7d" aria-pressed="false">7 days</button>
-          <button type="button" class="seg__btn is-on" data-range="30d" aria-pressed="true">30 days</button>
-          <button type="button" class="seg__btn" data-range="all" aria-pressed="false">All time</button>
+        <div class="media-switch media-switch--range" id="clip-range" role="group" aria-label="Clip time range" hidden>
+          <button type="button" class="twitch-link nav-btn nav-btn--sm" data-range="7d" aria-pressed="false">7 days</button>
+          <button type="button" class="twitch-link nav-btn nav-btn--sm" data-range="30d" aria-pressed="true">30 days</button>
+          <button type="button" class="twitch-link nav-btn nav-btn--sm" data-range="all" aria-pressed="false">All time</button>
         </div>
       </div>
       <div class="vods-carousel">

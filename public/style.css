@@ -1998,73 +1998,55 @@ main {
 /* A short violet rule under each heading, drawn in from the left when the
    section reveals. */
 /* ---------- VODs / clips switch ---------- */
-/* The heading keeps its own bottom margin for the underline to sit in, so the
-   row carries the spacing instead and the h2 gives it up. */
+/* These are the header's pills, not a control of their own: same border,
+   same wash growing in from the left on hover, same radius as Live,
+   Accounts and Playlists. A segmented capsule of its own was the one thing
+   on the page that looked designed by somebody else. */
+
+/* The heading keeps its own bottom margin for the underline to sit in, so
+   the row carries the spacing instead and the h2 gives it up. Scoped
+   through .vods-section to outrank the shared `.vods-section h2` shorthand
+   below, which otherwise resets both of these margins. */
+.vods-section .media-head h2 {
+  margin-bottom: 0;
+  /* Takes the slack so the pills sit at the right-hand end on a wide screen
+     and wrap underneath on a narrow one. */
+  margin-right: auto;
+}
+
 .media-head {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 0.6rem 0.9rem;
+  /* Matches .header-links, so the two rows of pills are spaced alike. */
+  gap: 0.6rem;
   margin: 0 0 1rem;
 }
 
-/* Scoped through .vods-section to outrank the shared `.vods-section h2`
-   shorthand below, which otherwise resets both of these margins. */
-.vods-section .media-head h2 {
-  margin-bottom: 0;
-  /* Takes the slack so the controls sit at the right-hand end on a wide
-     screen and wrap underneath on a narrow one. */
-  margin-right: auto;
-}
-
-.seg {
+.media-switch {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: rgba(var(--deep-rgb), 0.5);
+  gap: 0.4rem;
 }
 
 /* An inline-flex display beats the `hidden` attribute's own display:none, so
    the range row needs saying again or it shows while VODs are selected. */
-.seg[hidden] {
+.media-switch[hidden] {
   display: none;
 }
 
-.seg__btn {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 0.32rem 0.8rem;
-  background: transparent;
-  color: var(--moon-dim);
-  font: inherit;
+/* Exactly what an open dropdown already looks like: the wash filled in,
+   brighter text and border, and no lift -- the pill is in a state rather
+   than being pointed at. */
+.nav-btn[aria-pressed="true"] {
+  color: var(--moon);
+  border-color: var(--edge-hi);
+  background-size: 100% 100%;
+}
+
+/* The window only qualifies the choice beside it, so it sits a size down. */
+.nav-btn--sm {
   font-size: 0.8rem;
-  line-height: 1.4;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out);
-}
-
-.seg__btn:hover {
-  color: var(--moon);
-  background: rgba(var(--violet-rgb), 0.14);
-}
-
-.seg__btn.is-on {
-  color: var(--moon);
-  background: linear-gradient(140deg, var(--violet), var(--magenta));
-}
-
-/* The range row reads as secondary to the VODs/Clips choice it depends on. */
-.seg--range .seg__btn {
-  font-size: 0.75rem;
-  padding: 0.28rem 0.66rem;
-}
-
-.seg--range .seg__btn.is-on {
-  background: rgba(var(--violet-rgb), 0.28);
+  padding: 0.3rem 0.75rem;
 }
 
 .vods-section h2,
@@ -2857,6 +2839,18 @@ html:not(.js) h2::after {
   .twitch-link {
     font-size: 0.8rem;
     padding: 0.32rem 0.7rem;
+  }
+  /* The rule above would otherwise level the range pills with the pair they
+     qualify, since it comes later in the file than .nav-btn--sm. */
+  .nav-btn--sm {
+    font-size: 0.72rem;
+    padding: 0.26rem 0.62rem;
+  }
+  /* Once the row wraps, the range lands on a line of its own. Without this it
+     starts at the left edge while the pair it belongs to sits at the right,
+     which reads as two unrelated things rather than one control. */
+  .media-switch--range {
+    margin-left: auto;
   }
   .menu__panel {
     left: 0;
