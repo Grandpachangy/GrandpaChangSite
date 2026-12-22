@@ -713,6 +713,10 @@ async function renderMedia() {
       vodsGrid.innerHTML = "";
       vodsStatus.textContent = emptyMessage(clips);
       vodsStatus.classList.remove("is-hidden");
+      // An emptied row still has arrows, and they keep whatever state the last
+      // populated row left them in. Reachable only since the two feeds began
+      // sharing this carousel.
+      updateVodsNav();
       return;
     }
 
@@ -729,6 +733,7 @@ async function renderMedia() {
       ? "Couldn't load clips right now."
       : "Couldn't load VODs right now.";
     vodsStatus.classList.remove("is-hidden");
+    updateVodsNav();
     console.error("media load failed:", err);
   } finally {
     if (token === mediaToken) vodsGrid.removeAttribute("aria-busy");
