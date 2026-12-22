@@ -556,55 +556,211 @@ function timeAgo(dateStr) {
   return `${years} year${years > 1 ? "s" : ""} ago`;
 }
 
-async function loadVods() {
-  try {
-    const res = await fetch("/api/vods");
-    // Without this a failed request reported "No VODs found yet", which is a
-    // statement about the channel rather than about the request -- and the
-    // catch below already has the right words for it.
-    if (!res.ok) throw new Error(`vods endpoint returned ${res.status}`);
-    const data = await res.json();
+// ---------- VODs and clips ----------
+// Both feeds draw the same cards into the same carousel. Which one is showing
+// is state rather than two chunks of markup, so the arrows, the scroll maths
+// and the click-to-play below are written once.
+let mediaMode = "vods";
+let clipRange = "30d";
 
-    if (!data.vods || data.vods.length === 0) {
+// Answers are kept for the page view. Switching VODs -> Clips -> VODs is a
+// cheap thing to do and should not be three requests, and clip ordering is
+// settled at the edge anyway.
+let vodCache = null;
+const clipCache = Object.create(null);
+
+// A slow answer that arrives after the visitor has switched away must not
+// paint over what they asked for instead.
+let mediaToken = 0;
+
+const mediaTitle = document.getElementById("media-title");
+const mediaVodsBtn = document.getElementById("media-vods");
+const mediaClipsBtn = document.getElementById("media-clips");
+const clipRangeGroup = document.getElementById("clip-range");
+
+const SKELETON_CARD = `
+      <article class="vod-card vod-card--skeleton" aria-hidden="true">
+        <div class="vod-card__player"></div>
+        <div class="vod-card__body">
+          <p class="vod-card__title">&nbsp;</p>
+          <div class="vod-card__meta"><span>&nbsp;</span></div>
+        </div>
+      </article>`;
+
+// Clip durations are seconds, not the "1h2m3s" string the VOD endpoint hands
+// back, so they cannot share formatDuration.
+function formatSeconds(total) {
+  const secs = Math.max(0, Math.round(Number(total) || 0));
+  const mins = Math.floor(secs / 60);
+  return `${mins}:${String(secs % 60).padStart(2, "0")}`;
+}
+
+function formatCount(n) {
+  const num = Number(n) || 0;
+  if (num >= 1e6) return `${(num / 1e6).toFixed(num >= 1e7 ? 0 : 1)}M`;
+  if (num >= 1e4) return `${Math.round(num / 1e3)}K`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K`;
+  return String(num);
+}
+
+// `attr` is the data attribute the click handler reads to decide which kind of
+// embed to build. A card with no usable thumbnail keeps its placeholder rather
+// than drawing a broken image.
+function mediaCard({ attr, id, title, thumbnailUrl, meta, eager }) {
+  const img = thumbnailUrl
+    ? `<img
+            src="${escapeHtml(thumbnailUrl)}"
+            alt=""
+            loading="${eager ? "eager" : "lazy"}"
+            fetchpriority="${eager ? "high" : "auto"}"
+          />`
+    : "";
+  return `
+      <article class="vod-card">
+        <div class="vod-card__player" ${attr}="${escapeHtml(id)}">
+          ${img}
+          <button type="button" class="vod-card__play" aria-label="Play ${escapeHtml(title)}">▶</button>
+        </div>
+        <div class="vod-card__body">
+          <p class="vod-card__title">${escapeHtml(title)}</p>
+          <div class="vod-card__meta">${meta}</div>
+        </div>
+      </article>
+    `;
+}
+
+function vodCard(vod, i) {
+  return mediaCard({
+    attr: "data-video-id",
+    id: vod.id,
+    title: vod.title,
+    thumbnailUrl: vod.thumbnailUrl,
+    eager: i < 2,
+    meta: `
+            <span>${formatDuration(vod.duration)}</span>
+            <span>&middot;</span>
+            <span>${timeAgo(vod.publishedAt)}</span>`,
+  });
+}
+
+function clipCard(clip, i) {
+  // Views earn a clip its place in the row, so the number that did the ranking
+  // is the one shown.
+  return mediaCard({
+    attr: "data-clip-id",
+    id: clip.id,
+    title: clip.title,
+    thumbnailUrl: clip.thumbnailUrl,
+    eager: i < 2,
+    meta: `
+            <span>${formatSeconds(clip.duration)}</span>
+            <span>&middot;</span>
+            <span>${formatCount(clip.viewCount)} views</span>
+            <span>&middot;</span>
+            <span>${timeAgo(clip.createdAt)}</span>`,
+  });
+}
+
+async function fetchVods() {
+  if (vodCache) return vodCache;
+  const res = await fetch("/api/vods");
+  // Without this a failed request reported "No VODs found yet", which is a
+  // statement about the channel rather than about the request -- and the
+  // catch below already has the right words for it.
+  if (!res.ok) throw new Error(`vods endpoint returned ${res.status}`);
+  const data = await res.json();
+  vodCache = data.vods || [];
+  return vodCache;
+}
+
+async function fetchClips(range) {
+  if (clipCache[range]) return clipCache[range];
+  const res = await fetch(`/api/clips?range=${encodeURIComponent(range)}`);
+  if (!res.ok) throw new Error(`clips endpoint returned ${res.status}`);
+  const data = await res.json();
+  clipCache[range] = data.clips || [];
+  return clipCache[range];
+}
+
+function emptyMessage(clips) {
+  if (!clips) return "No VODs found yet.";
+  return clipRange === "all"
+    ? "No clips yet."
+    : "No clips in this window — try a longer one.";
+}
+
+async function renderMedia() {
+  const token = ++mediaToken;
+  const clips = mediaMode === "clips";
+  const cached = clips ? clipCache[clipRange] : vodCache;
+
+  mediaTitle.textContent = clips ? "Top clips" : "Recent VODs";
+  clipRangeGroup.hidden = !clips;
+  vodsStatus.classList.add("is-hidden");
+
+  // Only while something is actually being waited for; a cached switch should
+  // not flash placeholders.
+  if (!cached) {
+    vodsGrid.innerHTML = SKELETON_CARD.repeat(3);
+    vodsGrid.setAttribute("aria-busy", "true");
+  }
+
+  try {
+    const items = clips ? await fetchClips(clipRange) : await fetchVods();
+    if (token !== mediaToken) return;
+
+    if (items.length === 0) {
       vodsGrid.innerHTML = "";
-      vodsStatus.textContent = "No VODs found yet.";
+      vodsStatus.textContent = emptyMessage(clips);
       vodsStatus.classList.remove("is-hidden");
       return;
     }
 
-    vodsGrid.innerHTML = data.vods
-      .map(
-        (vod, i) => `
-      <article class="vod-card">
-        <div class="vod-card__player" data-video-id="${escapeHtml(vod.id)}">
-          <img
-            src="${escapeHtml(vod.thumbnailUrl)}"
-            alt=""
-            loading="${i < 2 ? "eager" : "lazy"}"
-            fetchpriority="${i < 2 ? "high" : "auto"}"
-          />
-          <button type="button" class="vod-card__play" aria-label="Play ${escapeHtml(vod.title)}">▶</button>
-        </div>
-        <div class="vod-card__body">
-          <p class="vod-card__title">${escapeHtml(vod.title)}</p>
-          <div class="vod-card__meta">
-            <span>${formatDuration(vod.duration)}</span>
-            <span>&middot;</span>
-            <span>${timeAgo(vod.publishedAt)}</span>
-          </div>
-        </div>
-      </article>
-    `
-      )
+    vodsGrid.innerHTML = items
+      .map((item, i) => (clips ? clipCard(item, i) : vodCard(item, i)))
       .join("");
-
+    // A new row starts at its beginning, whatever the last one was scrolled to.
+    vodsGrid.scrollLeft = 0;
     updateVodsNav();
   } catch (err) {
+    if (token !== mediaToken) return;
     vodsGrid.innerHTML = "";
-    vodsStatus.textContent = "Couldn't load VODs right now.";
+    vodsStatus.textContent = clips
+      ? "Couldn't load clips right now."
+      : "Couldn't load VODs right now.";
     vodsStatus.classList.remove("is-hidden");
-    console.error("VOD load failed:", err);
+    console.error("media load failed:", err);
+  } finally {
+    if (token === mediaToken) vodsGrid.removeAttribute("aria-busy");
   }
+}
+
+function setPressed(btn, on) {
+  btn.classList.toggle("is-on", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
+function setMediaMode(mode) {
+  if (mediaMode === mode) return;
+  mediaMode = mode;
+  setPressed(mediaVodsBtn, mode === "vods");
+  setPressed(mediaClipsBtn, mode === "clips");
+  renderMedia();
+}
+
+if (mediaVodsBtn && mediaClipsBtn && clipRangeGroup) {
+  mediaVodsBtn.addEventListener("click", () => setMediaMode("vods"));
+  mediaClipsBtn.addEventListener("click", () => setMediaMode("clips"));
+
+  clipRangeGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-range]");
+    if (!btn || btn.dataset.range === clipRange) return;
+    clipRange = btn.dataset.range;
+    for (const other of clipRangeGroup.querySelectorAll("[data-range]")) {
+      setPressed(other, other === btn);
+    }
+    renderMedia();
+  });
 }
 
 // Escapes quotes as well as angle brackets. The previous textContent/innerHTML
@@ -623,11 +779,22 @@ vodsGrid.addEventListener("click", (e) => {
   const playerEl = e.target.closest(".vod-card__player");
   if (!playerEl || playerEl.classList.contains("is-loaded")) return;
 
-  const videoId = encodeURIComponent(playerEl.dataset.videoId);
+  // The click on a card is the consent for that one embed, the same bargain
+  // the gate elsewhere offers: nothing is contacted until it is asked for.
+  const { videoId, clipId } = playerEl.dataset;
+  let src = "";
+  if (videoId) {
+    src = `https://player.twitch.tv/?video=${encodeURIComponent(videoId)}&parent=${parentHost}&autoplay=true`;
+  } else if (clipId) {
+    src = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}&parent=${parentHost}&autoplay=true`;
+  } else {
+    return;
+  }
+
   playerEl.classList.add("is-loaded");
   playerEl.innerHTML = `
     <iframe
-      src="https://player.twitch.tv/?video=${videoId}&parent=${parentHost}&autoplay=true"
+      src="${src}"
       allowfullscreen
       scrolling="no"
     ></iframe>
@@ -1672,7 +1839,7 @@ onConsentChange((allowed) => {
 });
 
 checkLive();
-loadVods();
+renderMedia();
 checkNowPlaying();
 checkLeague();
 setInterval(checkLive, LIVE_POLL_MS);

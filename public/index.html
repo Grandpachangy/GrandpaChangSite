@@ -406,7 +406,28 @@
     </section>
 
     <section class="vods-section reveal" data-reveal>
-      <h2>Recent VODs</h2>
+      <!-- One carousel, two sources. Clips were going to be a second section
+           with a row of cards of their own, which would have added a screen of
+           height to say the same thing twice; sharing this carousel keeps the
+           page where it was and means the arrows, the cards and the
+           click-to-play below are written once. Nothing is requested for clips
+           until someone presses the tab. -->
+      <div class="media-head">
+        <h2 id="media-title">Recent VODs</h2>
+        <!-- Pressed buttons rather than a tablist: there is one carousel, and
+             a tablist promises a panel per tab. -->
+        <div class="seg" role="group" aria-label="Show VODs or clips">
+          <button type="button" class="seg__btn is-on" id="media-vods" aria-pressed="true">VODs</button>
+          <button type="button" class="seg__btn" id="media-clips" aria-pressed="false">Clips</button>
+        </div>
+        <!-- Only meaningful while clips are showing, so it is not in the way
+             the rest of the time. -->
+        <div class="seg seg--range" id="clip-range" role="group" aria-label="Clip time range" hidden>
+          <button type="button" class="seg__btn" data-range="7d" aria-pressed="false">7 days</button>
+          <button type="button" class="seg__btn is-on" data-range="30d" aria-pressed="true">30 days</button>
+          <button type="button" class="seg__btn" data-range="all" aria-pressed="false">All time</button>
+        </div>
+      </div>
       <div class="vods-carousel">
         <button type="button" id="vods-prev" class="vods-nav vods-nav--prev" aria-label="Scroll to previous VODs">‹</button>
         <div id="vods-grid" class="vods-grid">

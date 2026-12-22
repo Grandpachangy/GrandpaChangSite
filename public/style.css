@@ -1997,6 +1997,76 @@ main {
 /* ---------- Section headings ---------- */
 /* A short violet rule under each heading, drawn in from the left when the
    section reveals. */
+/* ---------- VODs / clips switch ---------- */
+/* The heading keeps its own bottom margin for the underline to sit in, so the
+   row carries the spacing instead and the h2 gives it up. */
+.media-head {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin: 0 0 1rem;
+}
+
+/* Scoped through .vods-section to outrank the shared `.vods-section h2`
+   shorthand below, which otherwise resets both of these margins. */
+.vods-section .media-head h2 {
+  margin-bottom: 0;
+  /* Takes the slack so the controls sit at the right-hand end on a wide
+     screen and wrap underneath on a narrow one. */
+  margin-right: auto;
+}
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: rgba(var(--deep-rgb), 0.5);
+}
+
+/* An inline-flex display beats the `hidden` attribute's own display:none, so
+   the range row needs saying again or it shows while VODs are selected. */
+.seg[hidden] {
+  display: none;
+}
+
+.seg__btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.32rem 0.8rem;
+  background: transparent;
+  color: var(--moon-dim);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out);
+}
+
+.seg__btn:hover {
+  color: var(--moon);
+  background: rgba(var(--violet-rgb), 0.14);
+}
+
+.seg__btn.is-on {
+  color: var(--moon);
+  background: linear-gradient(140deg, var(--violet), var(--magenta));
+}
+
+/* The range row reads as secondary to the VODs/Clips choice it depends on. */
+.seg--range .seg__btn {
+  font-size: 0.75rem;
+  padding: 0.28rem 0.66rem;
+}
+
+.seg--range .seg__btn.is-on {
+  background: rgba(var(--violet-rgb), 0.28);
+}
+
 .vods-section h2,
 .about__body h2,
 .socials-section h2 {

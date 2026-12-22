@@ -37,8 +37,10 @@ DIRECTIVES = [
     ("manifest-src", ["'self'"]),
     # 'self' covers the two iframes that start with an empty src, which
     # resolves to about:blank.
-    ("frame-src", ["'self'", "https://itzon.tv", "https://player.twitch.tv",
-                   "https://www.twitch.tv"]),
+    # clips.twitch.tv is its own origin: clip embeds are not served by
+    # player.twitch.tv, so the clip cards need it named here.
+    ("frame-src", ["'self'", "https://clips.twitch.tv", "https://itzon.tv",
+                   "https://player.twitch.tv", "https://www.twitch.tv"]),
     ("frame-ancestors", ["'self'"]),
     ("base-uri", ["'none'"]),
     ("object-src", ["'none'"]),

@@ -16,6 +16,9 @@
 // proxy on someone else's domain is not.
 const ALLOWED_HOSTS = new Set([
   "static-cdn.jtvnw.net",
+  // Clip thumbnails come from their own Twitch host rather than the CDN the
+  // VOD thumbnails use, so without this every clip card would draw blank.
+  "clips-media-assets2.twitch.tv",
   "ddragon.leagueoflegends.com",
   "lastfm-img.freetls.fastly.net",
   "lastfm.freetls.fastly.net",
