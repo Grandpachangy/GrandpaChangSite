@@ -153,7 +153,13 @@
         if (!(at > 0) || Date.now() - at > 6048e5) {
           tier--;
           localStorage.setItem("perf:rung", String(tier));
-          localStorage.removeItem("perf:rung:at");
+          /* Stamped, not cleared. A missing date reads as stale on the very
+             next load, and nothing re-writes it unless the governor reaches a
+             verdict -- its 30-window bail-out saves nothing -- so clearing it
+             made the probe repeat every load and walk a measured machine all
+             the way down to rung 0. Stamping it probes once a week, which is
+             what the week was for. */
+          localStorage.setItem("perf:rung:at", String(Date.now()));
         }
       }
     } catch (e) {
