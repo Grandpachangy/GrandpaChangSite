@@ -128,7 +128,9 @@ const CONSENT_KEY = "consent:embeds";
 const EMBED_ALLOW_KEY = "consent:embeds:allowed";
 const consentBar = document.getElementById("consent");
 
+let sessionChoice;
 function consentChoice() {
+  if (sessionChoice) return sessionChoice;
   try {
     return localStorage.getItem(CONSENT_KEY);
   } catch (err) {
@@ -142,6 +144,7 @@ function embedsAllowed() {
 }
 
 function rememberConsent(value) {
+  sessionChoice = value;
   try {
     localStorage.setItem(CONSENT_KEY, value);
   } catch (err) {
@@ -160,11 +163,13 @@ function allowedEmbedList() {
 
 // One embed, not all of them. A blanket yes covers everything; otherwise only
 // what has been turned on individually.
+const sessionGrants = new Set();
 function embedAllowed(id) {
-  return embedsAllowed() || allowedEmbedList().includes(id);
+  return sessionGrants.has(id) || embedsAllowed() || allowedEmbedList().includes(id);
 }
 
 function allowEmbed(id) {
+  sessionGrants.add(id);
   const list = allowedEmbedList();
   if (!list.includes(id)) list.push(id);
   try {
@@ -179,7 +184,7 @@ function allowEmbed(id) {
 // would have made the gate below decorative.
 let warmedUp = false;
 function warmUpEmbedHosts() {
-  if (warmedUp) return;
+  if (warmedUp || !embedsAllowed()) return;
   warmedUp = true;
   for (const host of [
     "https://itzon.tv",
@@ -458,86 +463,128 @@ sidestreamClose.addEventListener("click", () => setSidestream(false));
 // present, so normal visitors are unaffected.
 const previewMode = new URLSearchParams(location.search).has("preview");
 
+const switchSource = document.getElementById("source-switch");
+const streamTools = document.getElementById("stream-tools");
+const streamControls = playerFrame.querySelector(".player-controls");
+// The optional player publishes its API only after successful initialization.
+// A failed request or broken script must leave live streams and Twitch cards usable.
+const recordings = window.grandpaRecordings ?? {
+  active: false,
+  list: () => [],
+  play: () => false,
+  close() {}
+};
+const availability = { itzon: null, twitch: null };
+const lastConfirmed = { itzon: 0, twitch: 0 };
+const LIVE_GRACE_MS = 3 * LIVE_POLL_MS;
+let preferred = null;
+let currentSource = null;
+let checking = false;
+
+function stopStreams() {
+  if (isLiveEmbedded) livePlayerFrame.src = "about:blank";
+  playerFrame.querySelector(".embed-gate")?.remove();
+  isLiveEmbedded = false;
+  currentSource = null;
+  setPoppedOut(false);
+  if (isSidestreamOpen) setSidestream(false);
+  streamTools.replaceChildren();
+  playerFrame.prepend(streamControls);
+  if (pseudoFullscreenOn()) exitPseudoFullscreen();
+}
+
+switchSource.onclick = () => {
+  preferred = currentSource === "itzon" ? "twitch" : "itzon";
+  showLivePlayer();
+};
+
 function showLivePlayer() {
+  if (recordings.active) return;
+  const { itzon, twitch } = availability;
+  const source = preferred && availability[preferred] ? preferred :
+    itzon ? "itzon" : twitch ? "twitch" : null;
+  if (currentSource !== source) stopStreams();
+  offlinePanel.classList.toggle("is-hidden", !!source);
+  livePlayerSection.classList.toggle("is-hidden", !source);
+  if (!source) return;
+
+  currentSource = source;
+  const primary = source === "itzon";
+  const name = primary ? "ITZon" : "Twitch";
+  switchSource.hidden = !(itzon && twitch);
+  switchSource.textContent = primary ? "Switch to Twitch" : "Switch to ITZon";
+  sidestreamToggle.hidden = !primary || !twitch;
+  if (sidestreamToggle.hidden && isSidestreamOpen) setSidestream(false);
+  // Keep the Twitch iframe clear of our controls and double-click overlay.
+  playerFrame.querySelector(".player-dblzone").hidden = !primary;
+  if (!primary && streamControls.parentNode !== streamTools) streamTools.append(streamControls);
   if (isLiveEmbedded) return;
 
-  // Live, but not allowed to load the player yet. Show the section with a gate
-  // in it rather than nothing, so the stream is visibly there to be turned on.
-  if (!embedAllowed("player")) {
-    livePlayerSection.classList.remove("is-hidden");
-    offlinePanel.classList.add("is-hidden");
-    if (!livePlayerFrame.parentElement.querySelector(".embed-gate")) {
-      livePlayerFrame.parentElement.appendChild(
-        embedPlaceholder("The stream player", "Load the stream", () => {
-          allowEmbed("player");
-          warmUpEmbedHosts();
-          showLivePlayer();
-        })
-      );
-    }
+  const grant = primary ? "player" : "twitch-main";
+  // A source change already removed the previous gate in stopStreams().
+  // Leave this button mounted across polls so keyboard focus stays put.
+  const gate = playerFrame.querySelector(".embed-gate");
+  if (!embedAllowed(grant)) {
+    if (gate) return;
+    playerFrame.append(embedPlaceholder(name, "Load " + name, () => {
+      allowEmbed(grant);
+      showLivePlayer();
+    }));
     return;
   }
-  livePlayerFrame.parentElement.querySelector(".embed-gate")?.remove();
-  // controls=1 hands the embed over to the browser's native player chrome,
-  // which is the only way to get a volume slider here: the embed exposes no
-  // message API, so nothing on this page can set the volume itself. It also
-  // stands down itzon's own Unmute button, since the native mute control
-  // replaces it. Undocumented in their wiki but declared in their source
-  // (src/embed/modes.ts), so it's a deliberate mode rather than a side effect.
-  livePlayerFrame.src = `https://itzon.tv/embed/${CHANNEL}?controls=1`;
-  livePlayerSection.classList.remove("is-hidden");
-  offlinePanel.classList.add("is-hidden");
+  gate?.remove();
+  livePlayerFrame.title = name + " live stream";
+  livePlayerFrame.src = primary
+    ? `https://itzon.tv/embed/${CHANNEL}?controls=1`
+    : `https://player.twitch.tv/?channel=${CHANNEL}&parent=${parentHost}`;
   isLiveEmbedded = true;
 }
 
+// Age each provider independently, including when the entire request fails.
+// Explicit offline responses take effect immediately.
+function applyLiveStatus(data, now = Date.now()) {
+  const sources = data.sources ?? { itzon: data.live, twitch: data.live };
+  for (const key of Object.keys(availability)) {
+    if (typeof sources[key] === "boolean") {
+      availability[key] = sources[key];
+      lastConfirmed[key] = now;
+    } else if (now - lastConfirmed[key] >= LIVE_GRACE_MS) {
+      availability[key] = null;
+    }
+  }
+  if (preferred && !availability[preferred]) preferred = null;
+  const live = Boolean(availability.itzon || availability.twitch);
+  setTitleLive(live);
+  liveBanner.classList.toggle("is-hidden", !live);
+  if (live && (sources.itzon != null || sources.twitch != null)) {
+    liveTitleEl.textContent = data.title || (availability.itzon ? "Live on ITZon" : "Live on Twitch");
+    liveViewersEl.textContent = data.viewers ? data.viewers.toLocaleString() + " watching on Twitch" : "";
+    liveMetaEl.textContent = [data.game, uptimeFrom(data.startedAt)].filter(Boolean).join(" · ");
+  }
+  showLivePlayer();
+}
+
 async function checkLive() {
+  if (checking) return;
   if (previewMode) {
-    liveBanner.classList.remove("is-hidden");
-    liveTitleEl.textContent = "Preview mode — showing the live layout, not actually live";
-    liveViewersEl.textContent = "";
-    setTitleLive(true);
-    showLivePlayer();
+    applyLiveStatus({ sources: { itzon: true, twitch: true }, title: "Preview mode — showing the live layout, not actually live" });
     return;
   }
-
+  checking = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let data;
   try {
-    const res = await fetch("/api/live");
-    // The worst version of this bug on the site. A 500 body has no `live`, so
-    // it read as "not live" and took the offline branch below -- which tears
-    // the embed down and points the iframe at about:blank. One failed poll
-    // therefore ended the stream for whoever was watching, and the next poll a
-    // minute later reloaded the player from scratch rather than resuming.
-    // Throwing keeps the player exactly as it is until an answer arrives.
-    if (!res.ok) throw new Error(`live endpoint returned ${res.status}`);
-    const data = await res.json();
-
-    setTitleLive(Boolean(data.live));
-
-    if (data.live) {
-      liveBanner.classList.remove("is-hidden");
-      liveTitleEl.textContent = data.title || "";
-      liveViewersEl.textContent = data.viewers ? `${data.viewers.toLocaleString()} watching` : "";
-      // Rebuilt on every poll, so the uptime advances a minute at a time
-      // without a second timer running alongside the one already here.
-      liveMetaEl.textContent = [data.game, uptimeFrom(data.startedAt)]
-        .filter(Boolean)
-        .join(" \u00b7 ");
-
-      showLivePlayer();
-    } else {
-      liveBanner.classList.add("is-hidden");
-      livePlayerSection.classList.add("is-hidden");
-      offlinePanel.classList.remove("is-hidden");
-      if (isLiveEmbedded) {
-        livePlayerFrame.src = "about:blank";
-        isLiveEmbedded = false;
-        setPoppedOut(false);
-        setSidestream(false);
-      }
-    }
+    const res = await fetch("/api/live", { signal: controller.signal });
+    if (!res.ok) throw new Error("Live status unavailable");
+    data = await res.json();
   } catch (err) {
     console.error("Live check failed:", err);
+  } finally {
+    clearTimeout(timeout);
+    checking = false;
   }
+  applyLiveStatus(data ?? {});
 }
 
 /* "up 2h 14m" from the stream's start time. Twitch gives an ISO timestamp and
@@ -732,7 +779,15 @@ async function renderMedia() {
   }
 
   try {
-    const items = clips ? await fetchClips(clipRange) : await fetchVods();
+    const own = recordings.list(clips, clipRange);
+    let remote;
+    try {
+      remote = clips ? await fetchClips(clipRange) : await fetchVods();
+    } catch (error) {
+      if (!own.length) throw error;
+      remote = [];
+    }
+    const items = [...own, ...remote];
     if (token !== mediaToken) return;
 
     if (items.length === 0) {
@@ -747,7 +802,10 @@ async function renderMedia() {
     }
 
     vodsGrid.innerHTML = items
-      .map((item, i) => (clips ? clipCard(item, i) : vodCard(item, i)))
+      .map((item, i) => own.includes(item) ? mediaCard({
+        attr: "data-recording", id: String(item.index), title: item.title,
+        thumbnailUrl: item.poster, eager: i < 2, meta: escapeHtml(item.label || "GrandpaChang")
+      }) : (clips ? clipCard(item, i) : vodCard(item, i)))
       .join("");
     // A new row starts at its beginning, whatever the last one was scrolled to.
     vodsGrid.scrollLeft = 0;
@@ -848,6 +906,14 @@ vodsGrid.addEventListener("click", (e) => {
 
   // The click on a card is the consent for that one embed, the same bargain
   // the gate elsewhere offers: nothing is contacted until it is asked for.
+  if (playerEl.hasAttribute("data-recording")) {
+    if (!recordings.play(Number(playerEl.dataset.recording), showLivePlayer)) return;
+    stopStreams();
+    livePlayerSection.classList.add("is-hidden");
+    offlinePanel.classList.add("is-hidden");
+    return;
+  }
+  if (recordings.active) recordings.close();
   const { videoId, clipId } = playerEl.dataset;
   let src = "";
   if (videoId) {
@@ -1521,8 +1587,11 @@ document.addEventListener(
   "pointerdown",
   (e) => {
     if (!fxLayer || reducedMotion.matches) return;
-    // Primary button / touch only, and never for synthesised events.
     if (e.button !== 0 || !e.isTrusted) return;
+    const chatRect = liveChatFrame.getBoundingClientRect();
+    if (chatRect.width && chatRect.height &&
+        e.clientX > chatRect.left - 48 && e.clientX < chatRect.right + 48 &&
+        e.clientY > chatRect.top - 48 && e.clientY < chatRect.bottom + 48) return;
     while (fxLayer.childElementCount >= MAX_RINGS) {
       fxLayer.removeChild(fxLayer.firstElementChild);
     }
@@ -1868,6 +1937,20 @@ const footerYear = document.getElementById("footer-year");
 if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
 let isChatLoaded = false;
+let chatObserver;
+function attachChat() {
+  if (!embedAllowed("chat") || isChatLoaded) return;
+  chatObserver?.disconnect();
+  isChatLoaded = true;
+  document.getElementById("reload-chat").hidden = false;
+  liveChatFrame.src = `https://www.twitch.tv/embed/${CHANNEL}/chat?parent=${parentHost}&darkpopout`;
+}
+document.getElementById("reload-chat").onclick = () => {
+  if (!isChatLoaded) return;
+  liveChatFrame.scrollIntoView({ block: "nearest" });
+  isChatLoaded = false;
+  requestAnimationFrame(() => requestAnimationFrame(attachChat));
+};
 function loadChat() {
   if (isChatLoaded) return;
   // Used to run unconditionally on window load, which contacted Twitch before
@@ -1886,8 +1969,14 @@ function loadChat() {
     return;
   }
   document.getElementById("chat-frame")?.querySelector(".embed-gate")?.remove();
-  isChatLoaded = true;
-  liveChatFrame.src = `https://www.twitch.tv/embed/${CHANNEL}/chat?parent=${parentHost}&darkpopout`;
+  // Delay first contact until the chat enters the viewport below the sticky header.
+  if (!("IntersectionObserver" in window)) return attachChat();
+  chatObserver?.disconnect();
+  const headerHeight = document.getElementById("site-header").offsetHeight;
+  chatObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) attachChat();
+  }, { rootMargin: `-${headerHeight}px 0px 0px 0px` });
+  chatObserver.observe(liveChatFrame);
 }
 
 if (document.readyState === "complete") {
@@ -1898,7 +1987,17 @@ if (document.readyState === "complete") {
 
 // Answering the bar retroactively loads whatever was being held back.
 onConsentChange((allowed) => {
-  if (!allowed) return;
+  if (!allowed) {
+    try { localStorage.removeItem(EMBED_ALLOW_KEY); } catch {}
+    sessionGrants.clear();
+    chatObserver?.disconnect();
+    isChatLoaded = false;
+    liveChatFrame.src = "about:blank";
+    document.getElementById("reload-chat").hidden = true;
+    stopStreams();
+    document.querySelectorAll(".vod-card__player.is-loaded").forEach(el => el.replaceChildren());
+    renderMedia();
+  }
   loadChat();
   if (livePlayerSection && !livePlayerSection.classList.contains("is-hidden")) {
     showLivePlayer();

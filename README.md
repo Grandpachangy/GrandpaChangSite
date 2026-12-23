@@ -93,3 +93,25 @@ fonts, the eight branch SVGs and the icons.
 ## Notes on ads
 
 Twitch's embedded player doesn't expose a parameter to disable ads — ad insertion is controlled by Twitch's own backend based on your channel's monetization settings, not by embedding sites. There's no supported way for this site to suppress them.
+
+## Player and chat
+
+The live endpoint checks Twitch and the public ITZon JSON badge independently.
+A null source indicates an unavailable check. The browser keeps its previous
+state for that source. ITZon is preferred when both are live. Switching to
+Twitch puts the site's controls below its iframe. Use /?preview to exercise
+the two-source layout without a broadcast.
+
+For an optional MP4, put a public file in public/media/ and add an entry to
+the catalogue array in public/recordings.js. For example, use
+
+    { kind: "clip", src: "/media/example.mp4", title: "Example",
+      date: "2026-12-23T10:00:00Z", label: "0:24", poster: "/media/example.jpg" }
+
+Use kind "vod" for the VOD carousel. Poster and label are optional. Clip
+dates determine the 7-day and 30-day filters. Use browser-compatible MP4
+with H.264 and AAC. The site and repository are public. Only add files you
+intend to publish. Twitch recordings continue to use official embeds.
+
+After changes, run python3 csp-hashes.py --check and node --test tests/live.test.js.
+Check chat as a signed-in broadcaster in the affected browsers before release.
