@@ -284,6 +284,9 @@
         <div class="live-banner__text">
           <strong>LIVE NOW</strong>
           <span id="live-title"></span>
+          <!-- Game and uptime. Both already arrive on every /api/live poll and
+               were being discarded, so this costs no extra request. -->
+          <span id="live-meta" class="live-meta"></span>
         </div>
         <span id="live-viewers" class="live-viewers"></span>
       </div>

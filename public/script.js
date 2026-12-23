@@ -258,6 +258,7 @@ function setTitleLive(isLive) {
 const liveBanner = document.getElementById("live-banner");
 const liveTitleEl = document.getElementById("live-title");
 const liveViewersEl = document.getElementById("live-viewers");
+const liveMetaEl = document.getElementById("live-meta");
 const livePlayerSection = document.getElementById("live-player-section");
 const offlinePanel = document.getElementById("offline-panel");
 const livePlayerFrame = document.getElementById("live-player");
@@ -516,6 +517,11 @@ async function checkLive() {
       liveBanner.classList.remove("is-hidden");
       liveTitleEl.textContent = data.title || "";
       liveViewersEl.textContent = data.viewers ? `${data.viewers.toLocaleString()} watching` : "";
+      // Rebuilt on every poll, so the uptime advances a minute at a time
+      // without a second timer running alongside the one already here.
+      liveMetaEl.textContent = [data.game, uptimeFrom(data.startedAt)]
+        .filter(Boolean)
+        .join(" \u00b7 ");
 
       showLivePlayer();
     } else {
@@ -532,6 +538,19 @@ async function checkLive() {
   } catch (err) {
     console.error("Live check failed:", err);
   }
+}
+
+/* "up 2h 14m" from the stream's start time. Twitch gives an ISO timestamp and
+   the visitor's clock is the only other input, so a machine running a few
+   minutes fast would otherwise be told the stream has been up for -3m. */
+function uptimeFrom(iso) {
+  const started = Date.parse(iso || "");
+  if (!Number.isFinite(started)) return "";
+  const mins = Math.floor((Date.now() - started) / 60000);
+  if (mins < 1) return "just started";
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h ? `up ${h}h ${m}m` : `up ${m}m`;
 }
 
 function formatDuration(iso) {

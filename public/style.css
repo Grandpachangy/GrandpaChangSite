@@ -1201,6 +1201,16 @@ main {
   text-overflow: ellipsis;
 }
 
+/* Quieter and a size down from the title above it: the stream's name is the
+   headline, the game and the clock are the footnote. */
+.live-banner__text span.live-meta {
+  font-size: 0.78rem;
+  color: var(--dust);
+  letter-spacing: 0.01em;
+}
+
+.live-banner__text span.live-meta:empty { display: none; }
+
 .live-viewers {
   margin-left: auto;
   font-size: 0.85rem;
