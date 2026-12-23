@@ -468,7 +468,12 @@ const streamTools = document.getElementById("stream-tools");
 const streamControls = playerFrame.querySelector(".player-controls");
 // The optional player publishes its API only after successful initialization.
 // A failed request or broken script must leave live streams and Twitch cards usable.
-const recordings = window.grandpaRecordings ?? { active: false, list: () => [], play: () => false };
+const recordings = window.grandpaRecordings ?? {
+  active: false,
+  list: () => [],
+  play: () => false,
+  close() {}
+};
 const availability = { itzon: null, twitch: null };
 const lastConfirmed = { itzon: 0, twitch: 0 };
 const LIVE_GRACE_MS = 3 * LIVE_POLL_MS;

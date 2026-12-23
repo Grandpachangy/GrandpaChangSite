@@ -28,8 +28,13 @@ function controller() {
     setPoppedOut() {}, pseudoFullscreenOn: () => false, embedAllowed: () => false,
     embedPlaceholder: name => ({ name, remove() { gate = null; } })
   };
-  vm.runInNewContext(source.slice(source.indexOf("const switchSource ="), source.indexOf("async function checkLive()")) +
-    "\nthis.cards = recordings.list(false);", context);
+  const start = source.indexOf("const switchSource =");
+  const end = source.indexOf("async function checkLive()");
+  assert.notEqual(start, -1, "Missing controller start in public/script.js (const switchSource =)");
+  assert.notEqual(end, -1, "Missing controller end in public/script.js (async function checkLive())");
+  assert.ok(start < end, "Controller markers are out of order in public/script.js");
+  vm.runInNewContext(source.slice(start, end) +
+    "\nrecordings.close(); this.cards = recordings.list(false);", context);
   return {
     cards: context.cards,
     update(itzon, twitch, now) {
