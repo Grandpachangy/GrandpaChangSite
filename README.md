@@ -92,18 +92,37 @@ fonts, the eight branch SVGs and the icons.
 
 ## Icons
 
-`public/favicon.svg` is the source of the mark. The four PNGs beside it are
-rendered from it, so edit the SVG and regenerate rather than touching a PNG:
+There are **two** SVG sources, because two platforms refuse a rounded icon.
+
+`public/favicon.svg` — rounded corners, transparent outside them. Feeds the
+browser tab and the manifest's ordinary entries:
 
 ```
 sips -s format png --resampleWidth 32  public/favicon.svg --out public/favicon-32.png
-sips -s format png --resampleWidth 180 public/favicon.svg --out public/apple-touch-icon.png
 sips -s format png --resampleWidth 192 public/favicon.svg --out public/icon-192.png
 sips -s format png --resampleWidth 512 public/favicon.svg --out public/icon-512.png
 ```
 
-Each is rendered at its own size rather than downscaled from one large render,
-which keeps the 32px edges crisp.
+`public/icon-square.svg` — the same mark, full bleed, no transparency at all:
+
+```
+sips -s format png --resampleWidth 180 public/icon-square.svg --out public/apple-touch-icon.png
+sips -s format png --resampleWidth 512 public/icon-square.svg --out public/icon-512-maskable.png
+```
+
+iOS rounds `apple-touch-icon` itself, and Android masks the `maskable` entry to
+the launcher's own shape. Give either one corners that are already rounded and
+transparent and you get double-rounded edges or black corners. The maskable
+icon also has to keep anything important inside the middle 80% — the star
+spans about 48% of the width, centred, so it clears that comfortably.
+
+Edit the SVGs, never a PNG, and **keep the two SVGs in step by hand**: a change
+to one is a change to both. Each PNG is rendered at its own size rather than
+downscaled from one big render, which keeps the 32px edges crisp.
+
+To confirm a render did what you meant: `apple-touch-icon.png` and
+`icon-512-maskable.png` must have no transparent pixels anywhere, and the other
+three must have transparent corners.
 
 Two things that bite:
 
