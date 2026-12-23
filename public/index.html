@@ -297,15 +297,15 @@
       <div class="watch-layout" id="watch-layout">
         <div class="stage-column">
           <div id="recording" tabindex="-1" hidden>
-            <video id="v" playsinline preload="none"></video>
+            <video id="recording-video" playsinline preload="none"></video>
             <button id="recording-close" aria-label="Close recording">✕</button>
-            <span id="msg" role="status"></span>
-            <div id=controls><div class=top><small>GRANDPACHANG</small><b id=nameplate></b></div>
-            <button id=center></button>
-            <div class=bar><input type=range id=seek value=0 min=0 max=1 step=.01 aria-label="Seek"><div class=row>
-            <button id=play></button><button id=rew></button><button id=fwd></button><button id=mute></button><input id=vol type=range min=0 max=1 step=.01 value=1 aria-label=Volume>
-            <time id=clock>0:00 / 0:00</time><select id=speed aria-label="Playback speed"><option value=.5>0.5×</option><option value=.75>0.75×</option><option value=1 selected>1×</option><option value=1.25>1.25×</option><option value=1.5>1.5×</option><option value=2>2×</option></select>
-            <button id=pip></button><button id=full></button></div></div></div>
+            <span id="recording-message" role="status"></span>
+            <div id="recording-controls"><div class=top><small>GRANDPACHANG</small><b id="recording-title"></b></div>
+            <button id="recording-center"></button>
+            <div class=bar><input type=range id="recording-seek" value=0 min=0 max=1 step=.01 aria-label="Seek"><div class=row>
+            <button id="recording-play"></button><button id="recording-back"></button><button id="recording-forward"></button><button id="recording-mute"></button><input id="recording-volume" type=range min=0 max=1 step=.01 value=1 aria-label=Volume>
+            <time id="recording-time">0:00 / 0:00</time><select id="recording-speed" aria-label="Playback speed"><option value=.5>0.5×</option><option value=.75>0.75×</option><option value=1 selected>1×</option><option value=1.25>1.25×</option><option value=1.5>1.5×</option><option value=2>2×</option></select>
+            <button id="recording-pip"></button><button id="recording-fullscreen"></button></div></div></div>
           </div>
           <div id="offline-panel" class="offline-panel">
             <div class="offline-panel__inner">

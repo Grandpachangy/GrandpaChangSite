@@ -466,7 +466,12 @@ const previewMode = new URLSearchParams(location.search).has("preview");
 const switchSource = document.getElementById("source-switch");
 const streamTools = document.getElementById("stream-tools");
 const streamControls = playerFrame.querySelector(".player-controls");
+// The optional player publishes its API only after successful initialization.
+// A failed request or broken script must leave live streams and Twitch cards usable.
+const recordings = window.grandpaRecordings ?? { active: false, list: () => [], play: () => false };
 const availability = { itzon: null, twitch: null };
+const lastConfirmed = { itzon: 0, twitch: 0 };
+const LIVE_GRACE_MS = 3 * LIVE_POLL_MS;
 let preferred = null;
 let currentSource = null;
 let checking = false;
@@ -511,14 +516,18 @@ function showLivePlayer() {
   if (isLiveEmbedded) return;
 
   const grant = primary ? "player" : "twitch-main";
-  playerFrame.querySelector(".embed-gate")?.remove();
+  // A source change already removed the previous gate in stopStreams().
+  // Leave this button mounted across polls so keyboard focus stays put.
+  const gate = playerFrame.querySelector(".embed-gate");
   if (!embedAllowed(grant)) {
+    if (gate) return;
     playerFrame.append(embedPlaceholder(name, "Load " + name, () => {
       allowEmbed(grant);
       showLivePlayer();
     }));
     return;
   }
+  gate?.remove();
   livePlayerFrame.title = name + " live stream";
   livePlayerFrame.src = primary
     ? `https://itzon.tv/embed/${CHANNEL}?controls=1`
@@ -526,38 +535,51 @@ function showLivePlayer() {
   isLiveEmbedded = true;
 }
 
-async function checkLive() {
-  if (checking) return;
-  checking = true;
-  try {
-    let data;
-    if (previewMode) {
-      data = { sources: { itzon: true, twitch: true }, title: "Preview mode — showing the live layout, not actually live" };
-    } else {
-      const res = await fetch("/api/live");
-      if (!res.ok) throw new Error("Live status unavailable");
-      data = await res.json();
+// Age each provider independently, including when the entire request fails.
+// Explicit offline responses take effect immediately.
+function applyLiveStatus(data, now = Date.now()) {
+  const sources = data.sources ?? { itzon: data.live, twitch: data.live };
+  for (const key of Object.keys(availability)) {
+    if (typeof sources[key] === "boolean") {
+      availability[key] = sources[key];
+      lastConfirmed[key] = now;
+    } else if (now - lastConfirmed[key] >= LIVE_GRACE_MS) {
+      availability[key] = null;
     }
-    // Null is a failed check. Retain the last known state for that provider.
-    for (const key of Object.keys(availability)) {
-      if (typeof data.sources?.[key] === "boolean") availability[key] = data.sources[key];
-    }
-    if (!data.sources && typeof data.live === "boolean") {
-      availability.itzon = availability.twitch = data.live;
-    }
-    if (preferred && !availability[preferred]) preferred = null;
-    const live = availability.itzon || availability.twitch;
-    setTitleLive(Boolean(live));
-    liveBanner.classList.toggle("is-hidden", !live);
+  }
+  if (preferred && !availability[preferred]) preferred = null;
+  const live = Boolean(availability.itzon || availability.twitch);
+  setTitleLive(live);
+  liveBanner.classList.toggle("is-hidden", !live);
+  if (live && (sources.itzon != null || sources.twitch != null)) {
     liveTitleEl.textContent = data.title || (availability.itzon ? "Live on ITZon" : "Live on Twitch");
     liveViewersEl.textContent = data.viewers ? data.viewers.toLocaleString() + " watching on Twitch" : "";
     liveMetaEl.textContent = [data.game, uptimeFrom(data.startedAt)].filter(Boolean).join(" · ");
-    showLivePlayer();
+  }
+  showLivePlayer();
+}
+
+async function checkLive() {
+  if (checking) return;
+  if (previewMode) {
+    applyLiveStatus({ sources: { itzon: true, twitch: true }, title: "Preview mode — showing the live layout, not actually live" });
+    return;
+  }
+  checking = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let data;
+  try {
+    const res = await fetch("/api/live", { signal: controller.signal });
+    if (!res.ok) throw new Error("Live status unavailable");
+    data = await res.json();
   } catch (err) {
     console.error("Live check failed:", err);
   } finally {
+    clearTimeout(timeout);
     checking = false;
   }
+  applyLiveStatus(data ?? {});
 }
 
 /* "up 2h 14m" from the stream's start time. Twitch gives an ISO timestamp and
@@ -880,10 +902,10 @@ vodsGrid.addEventListener("click", (e) => {
   // The click on a card is the consent for that one embed, the same bargain
   // the gate elsewhere offers: nothing is contacted until it is asked for.
   if (playerEl.hasAttribute("data-recording")) {
+    if (!recordings.play(Number(playerEl.dataset.recording), showLivePlayer)) return;
     stopStreams();
     livePlayerSection.classList.add("is-hidden");
     offlinePanel.classList.add("is-hidden");
-    recordings.play(Number(playerEl.dataset.recording), showLivePlayer);
     return;
   }
   if (recordings.active) recordings.close();
@@ -1560,11 +1582,11 @@ document.addEventListener(
   "pointerdown",
   (e) => {
     if (!fxLayer || reducedMotion.matches) return;
-    const chatRect = liveChatFrame.getBoundingClientRect();
-    if (e.clientX > chatRect.left - 48 && e.clientX < chatRect.right + 48 &&
-        e.clientY > chatRect.top - 48 && e.clientY < chatRect.bottom + 48) return;
-    // Primary button / touch only, and never for synthesised events.
     if (e.button !== 0 || !e.isTrusted) return;
+    const chatRect = liveChatFrame.getBoundingClientRect();
+    if (chatRect.width && chatRect.height &&
+        e.clientX > chatRect.left - 48 && e.clientX < chatRect.right + 48 &&
+        e.clientY > chatRect.top - 48 && e.clientY < chatRect.bottom + 48) return;
     while (fxLayer.childElementCount >= MAX_RINGS) {
       fxLayer.removeChild(fxLayer.firstElementChild);
     }
