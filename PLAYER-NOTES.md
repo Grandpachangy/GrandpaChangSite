@@ -62,6 +62,84 @@ A new page that is not in `PAGES` gets no hashes at all, so its scripts must
 live in external files. That is why [`public/clip.js`](public/clip.js) is a
 file rather than inline on the clip page.
 
+## Four places this work touches code that already ships
+
+Line numbers are against `main` at `6258def`. These are the spots where a
+unified container would absorb or replace something that is already doing a
+job.
+
+### 1. The click *is* the consent — `public/script.js:839`
+
+The card player loader carries this, at line 849:
+
+```js
+// The click on a card is the consent for that one embed, the same bargain
+// the gate elsewhere offers: nothing is contacted until it is asked for.
+```
+
+Nothing reaches Twitch until a visitor presses a card. If the container
+resolves or preloads a source at render time, every visitor's IP goes to Twitch
+whether or not they ever pressed play. The CSP will not catch this — `frame-src`
+already permits the host, so it fails open and silently. Please keep the
+container inert until a press.
+
+### 2. The share button shares that listener — `public/script.js:840`
+
+The same `vodsGrid` click listener handles two things. The share branch returns
+early, before the player branch is reached:
+
+```js
+vodsGrid.addEventListener("click", (e) => {
+  const shareBtn = e.target.closest(".vod-card__share");
+  if (shareBtn) {
+    copyClipLink(shareBtn);
+    return;
+  }
+
+  const playerEl = e.target.closest(".vod-card__player");
+```
+
+Rewriting the listener for the new container drops the Copy link button, and
+`/clip/<id>` loses its only entry point — the pages stay up, but nothing on the
+site links to one.
+
+### 3. The card markup carries `share` — `public/script.js:628`
+
+`mediaCard({ attr, id, title, thumbnailUrl, meta, eager, share })` renders the
+button only when `share` is set. `clipCard` passes `share: clip.id` at line
+680; VOD cards deliberately pass nothing, because only clips have pages.
+Regenerating the card markup from a new player layer takes the button with it.
+
+### 4. `clip.js` is a second player — `public/clip.js:20`
+
+The clip page builds its own iframe, independently of the card logic. This is
+the file where a unified container most directly overlaps work that is already
+here. Either outcome is fine, but pick one on purpose:
+
+- Fold it into the container, and the clip page gets mp4/HLS for free.
+- Leave it alone, and the site has two player implementations that will drift.
+
+## The one that fails silently: `vercel.json` has a `rewrites` key
+
+```
+['$schema', 'rewrites', 'headers']
+```
+
+```json
+"rewrites": [{ "source": "/clip/:id", "destination": "/api/clip?id=:id" }]
+```
+
+That entry is the only reason `/clip/<id>` resolves to anything.
+`csp-hashes.py --write` does a full `json.load` → mutate → `json.dumps`
+round-trip, so it preserves `rewrites` and any other key it does not own. **A
+hand-written `vercel.json`, or one regenerated from a stale copy, drops it and
+every clip page 404s** — with no other symptom, and nothing in the build saying
+a word.
+
+This is the likeliest thing on this list to actually happen, because widening
+`media-src` means editing the very file that generates `vercel.json`. Run
+`--write`; do not edit the output.
+
 ## Pictures never come from a third party
 
 Twitch, Riot and Last.fm images are fetched through `/api/img`
