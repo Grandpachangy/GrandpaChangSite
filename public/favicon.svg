@@ -1,15 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The mark is defined here and nowhere else: favicon-32, apple-touch-icon,
+       icon-192 and icon-512 are all rendered from this file with sips. See the
+       Icons section of README.md for the command.
+
+       Every colour below is one of the theme's own, so the icon cannot drift
+       from the site again. In style.css terms, with the leading double dash
+       left off because XML forbids it inside a comment: 1b1a26 is nebula-soft,
+       0c0c0e deep, 050506 void, d6d3e8 violet-soft, bdb9dc violet, f2f2ee moon.
+
+       What changed: the old mark was built on a06bff, a violet at full
+       saturation that Celestial Ink stopped using. The theme's accent is
+       bdb9dc, a third as saturated. -->
   <defs>
     <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3a2160"/><stop offset=".55" stop-color="#1b1030"/>
-      <stop offset="1" stop-color="#0b0616"/>
+      <stop offset="0" stop-color="#1b1a26"/><stop offset=".55" stop-color="#0c0c0e"/>
+      <stop offset="1" stop-color="#050506"/>
     </linearGradient>
     <radialGradient id="g" cx=".5" cy=".46" r=".5">
-      <stop offset="0" stop-color="#c8a6ff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#a06bff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#d6d3e8" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#bdb9dc" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="url(#b)"/>
   <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <path d="M32 12c1.6 9.4 6.4 14.6 15.6 16.6C38.4 30.6 33.6 35.8 32 45.2c-1.6-9.4-6.4-14.6-15.6-16.6C25.6 26.6 30.4 21.4 32 12Z" fill="#ece6ff"/>
+  <path d="M32 12c1.6 9.4 6.4 14.6 15.6 16.6C38.4 30.6 33.6 35.8 32 45.2c-1.6-9.4-6.4-14.6-15.6-16.6C25.6 26.6 30.4 21.4 32 12Z" fill="#f2f2ee"/>
 </svg>

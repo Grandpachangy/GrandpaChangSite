@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The full bleed twin of favicon.svg: same mark, no rounded corners and no
+       transparency anywhere. Two places need that and favicon.svg is wrong for
+       both, because its corners are transparent:
+
+       apple-touch-icon.png   iOS rounds the icon itself. Hand it corners that
+                              are already rounded and transparent and it either
+                              rounds them twice or fills them with black.
+
+       icon-512-maskable.png  Android masks the icon to the launcher's own
+                              shape, which may be a circle. It needs art that
+                              reaches every edge, with nothing important
+                              outside the middle 80 percent. The star spans
+                              about 48 percent of the width, centred, so it
+                              sits well inside that safe zone.
+
+       Rounded icons for the browser tab and the manifest's ordinary entries
+       still come from favicon.svg. Keep the two in step by hand: a change to
+       one is a change to both. -->
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1a26"/><stop offset=".55" stop-color="#0c0c0e"/>
+      <stop offset="1" stop-color="#050506"/>
+    </linearGradient>
+    <radialGradient id="g" cx=".5" cy=".46" r=".5">
+      <stop offset="0" stop-color="#d6d3e8" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#bdb9dc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#b)"/>
+  <rect width="64" height="64" fill="url(#g)"/>
+  <path d="M32 12c1.6 9.4 6.4 14.6 15.6 16.6C38.4 30.6 33.6 35.8 32 45.2c-1.6-9.4-6.4-14.6-15.6-16.6C25.6 26.6 30.4 21.4 32 12Z" fill="#f2f2ee"/>
+</svg>
