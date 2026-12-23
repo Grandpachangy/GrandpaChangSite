@@ -3381,3 +3381,126 @@ body.has-pseudo-fullscreen .site-header,
 body.has-pseudo-fullscreen .skip-link {
   display: none;
 }
+
+/* Copy-link button on a clip card. Quiet until hovered: the card is for
+   watching, and the link is the thing you want second. */
+.vod-card__share {
+  align-self: flex-start;
+  margin-top: 0.45rem;
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  font-size: 0.7rem;
+  color: var(--dust);
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.vod-card__share:hover {
+  color: var(--moon);
+  border-color: var(--edge-hi);
+  background: rgba(var(--plum-hi-rgb), 0.6);
+}
+
+.vod-card__share.is-done {
+  color: var(--win);
+  border-color: rgba(var(--win-rgb), 0.5);
+}
+
+/* ---------- Clip page (/clip/<id>) ----------
+   Rendered by api/clip.js, not by index.html, so it has none of the backdrop
+   machinery -- no sky, no perf rungs, no head bootstrap. It borrows the
+   palette and the fonts and otherwise stands on its own. */
+
+.clip-page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.clip-page__back {
+  display: inline-block;
+  margin-bottom: 1.75rem;
+  font-size: 0.85rem;
+  color: var(--moon-dim);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.clip-page__back:hover { color: var(--moon); }
+
+.clip-page__title {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 4vw, 2.1rem);
+  line-height: 1.2;
+  color: var(--moon);
+  /* A clip title is a stranger's text and can be one unbroken word. */
+  overflow-wrap: anywhere;
+}
+
+.clip-page__meta {
+  margin: 0 0 1.5rem;
+  font-size: 0.85rem;
+  color: var(--dust);
+}
+
+.clip-page__stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--deep);
+}
+
+.clip-page__stage img,
+.clip-page__stage iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+
+.clip-page__play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid var(--edge-hi);
+  background: rgba(var(--void-rgb), 0.55);
+  color: var(--moon);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.clip-page__play:hover {
+  background: rgba(var(--violet-rgb), 0.22);
+  border-color: var(--violet);
+  transform: scale(1.06);
+}
+
+.clip-page__note {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--dust);
+}
+
+.clip-page__note a { color: var(--violet); }
+
+@media (prefers-reduced-motion: reduce) {
+  .clip-page__play:hover { transform: none; }
+}
+
+@media (max-width: 640px) {
+  .clip-page { padding: 1.5rem 1rem 3rem; }
+  .clip-page__play { width: 58px; height: 58px; font-size: 1.3rem; }
+}

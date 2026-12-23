@@ -14,6 +14,9 @@
 // a dead channel costs more.
 
 const { CHANNEL_LOGIN, twitchFetch } = require("./_twitch");
+// The card is a static file on this same deployment, so where it lives is
+// ours to know rather than the request's to tell us. See api/_origin.js.
+const { ownOrigin } = require("./_origin");
 
 const LIVE_CARD = "/og-live.jpg";
 const OFFLINE_CARD = "/og-offline.jpg";
@@ -25,20 +28,6 @@ const TWITCH_BUDGET_MS = 1500;
 // A ceiling on something going wrong upstream, as in api/img.js. The cards are
 // a couple of hundred kilobytes.
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
-
-// The card is a static file on this same deployment, so where it lives is ours
-// to know rather than the request's to tell us. x-forwarded-host and Host both
-// arrive from outside: trusting them let a crafted header point the fetch below
-// at another server and have its bytes served back under this origin, as the
-// site's own link preview. VERCEL_URL is the deployment's real host; the
-// allowlist is the fallback for running this anywhere that does not set it.
-const SITE_HOSTS = new Set(["grandpachang.com", "www.grandpachang.com"]);
-
-function ownOrigin(req) {
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  const host = req.headers["x-forwarded-host"] || req.headers.host;
-  return SITE_HOSTS.has(host) ? `https://${host}` : null;
-}
 
 async function isLive() {
   try {

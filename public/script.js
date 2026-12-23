@@ -625,7 +625,7 @@ function formatCount(n) {
 // `attr` is the data attribute the click handler reads to decide which kind of
 // embed to build. A card with no usable thumbnail keeps its placeholder rather
 // than drawing a broken image.
-function mediaCard({ attr, id, title, thumbnailUrl, meta, eager }) {
+function mediaCard({ attr, id, title, thumbnailUrl, meta, eager, share }) {
   const img = thumbnailUrl
     ? `<img
             src="${escapeHtml(thumbnailUrl)}"
@@ -643,6 +643,10 @@ function mediaCard({ attr, id, title, thumbnailUrl, meta, eager }) {
         <div class="vod-card__body">
           <p class="vod-card__title">${escapeHtml(title)}</p>
           <div class="vod-card__meta">${meta}</div>
+          ${share
+            ? `<button type="button" class="vod-card__share" data-share-id="${escapeHtml(share)}"
+                       aria-label="Copy a link to ${escapeHtml(title)}">Copy link</button>`
+            : ""}
         </div>
       </article>
     `;
@@ -671,6 +675,9 @@ function clipCard(clip, i) {
     title: clip.title,
     thumbnailUrl: clip.thumbnailUrl,
     eager: i < 2,
+    // Clips get a shareable page of their own at /clip/<id>; VODs do not, so
+    // only these carry the button.
+    share: clip.id,
     meta: `
             <span>${formatSeconds(clip.duration)}</span>
             <span>&middot;</span>
@@ -800,7 +807,42 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+/* Copying a clip's own link.
+   The card plays the clip in place, so there is no address to copy from the
+   bar -- without this the per-clip pages exist and nobody can reach one. */
+const shareResets = new WeakMap();
+
+function flashShare(btn, text) {
+  clearTimeout(shareResets.get(btn));
+  btn.textContent = text;
+  btn.classList.add("is-done");
+  shareResets.set(btn, setTimeout(() => {
+    btn.textContent = "Copy link";
+    btn.classList.remove("is-done");
+  }, 1600));
+}
+
+async function copyClipLink(btn) {
+  const id = btn.dataset.shareId;
+  if (!id) return;
+  const url = `${location.origin}/clip/${encodeURIComponent(id)}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    flashShare(btn, "Copied");
+  } catch (err) {
+    // No clipboard, no permission, or an insecure context. Opening the page
+    // is the honest fallback -- the address bar is a clipboard everyone has.
+    window.open(url, "_blank", "noopener");
+  }
+}
+
 vodsGrid.addEventListener("click", (e) => {
+  const shareBtn = e.target.closest(".vod-card__share");
+  if (shareBtn) {
+    copyClipLink(shareBtn);
+    return;
+  }
+
   const playerEl = e.target.closest(".vod-card__player");
   if (!playerEl || playerEl.classList.contains("is-loaded")) return;
 

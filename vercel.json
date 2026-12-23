@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/clip/:id",
+      "destination": "/api/clip?id=:id"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
