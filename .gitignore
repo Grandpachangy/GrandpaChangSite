@@ -9,3 +9,8 @@ image-*.png
 # Finder view settings. macOS writes one into every folder it opens.
 .DS_Store
 celestial-ink/public/
+
+# The OBS stream scene's rendered loop: 56 MB, and a render of
+# celestial-ink-stream.html, which is tracked beside it. Git keeps every
+# version of a binary forever, so this would outweigh the whole repo.
+celestial-ink/stream/*.mp4
