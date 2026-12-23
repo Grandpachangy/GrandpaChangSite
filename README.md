@@ -90,6 +90,34 @@ returning visitors until the cache expires — and a stale stylesheet against
 fresh markup renders broken. A 304 on those is cheap; the win here is the
 fonts, the eight branch SVGs and the icons.
 
+## Icons
+
+`public/favicon.svg` is the source of the mark. The four PNGs beside it are
+rendered from it, so edit the SVG and regenerate rather than touching a PNG:
+
+```
+sips -s format png --resampleWidth 32  public/favicon.svg --out public/favicon-32.png
+sips -s format png --resampleWidth 180 public/favicon.svg --out public/apple-touch-icon.png
+sips -s format png --resampleWidth 192 public/favicon.svg --out public/icon-192.png
+sips -s format png --resampleWidth 512 public/favicon.svg --out public/icon-512.png
+```
+
+Each is rendered at its own size rather than downscaled from one large render,
+which keeps the 32px edges crisp.
+
+Two things that bite:
+
+- **`sips` fails silently if you redirect its output.** An invalid SVG leaves
+  the old PNG in place and reports nothing useful, so the icon looks
+  unchanged and nothing says why. Check the files actually changed.
+- **XML forbids `--` inside a comment.** Writing CSS variable names like
+  `--void` in the SVG's comment makes the file unparseable — by `sips` and by
+  every browser. The comment spells them without the leading dashes for this
+  reason.
+
+The colours are the theme's, so the icon tracks `:root` in `style.css`. If the
+palette changes, the icon has to be regenerated: nothing automates that.
+
 ## Notes on ads
 
 Twitch's embedded player doesn't expose a parameter to disable ads — ad insertion is controlled by Twitch's own backend based on your channel's monetization settings, not by embedding sites. There's no supported way for this site to suppress them.
