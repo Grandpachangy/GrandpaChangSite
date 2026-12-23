@@ -14,10 +14,24 @@
 
 const SITE_HOSTS = new Set(["grandpachang.com", "www.grandpachang.com"]);
 
+// For fetching something on this same deployment -- see api/og.js. Not for
+// anything that ends up in the page; use publicOrigin for that.
 function ownOrigin(req) {
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   const host = req.headers["x-forwarded-host"] || req.headers.host;
   return SITE_HOSTS.has(host) ? `https://${host}` : null;
 }
 
-module.exports = { SITE_HOSTS, ownOrigin };
+// The domain the site is actually served on, for URLs that leave the building:
+// canonical, og:url, og:image. VERCEL_URL is wrong for these -- it is the
+// hostname of one deployment (grandpa-chang-...-projects.vercel.app), which
+// changes every push and which no link preview or search result should ever
+// show. A canonical URL is canonical precisely because it does not depend on
+// which machine answered, so this takes no input from the request at all.
+const CANONICAL_HOST = process.env.SITE_CANONICAL_HOST || "grandpachang.com";
+
+function publicOrigin() {
+  return `https://${CANONICAL_HOST}`;
+}
+
+module.exports = { SITE_HOSTS, ownOrigin, publicOrigin };

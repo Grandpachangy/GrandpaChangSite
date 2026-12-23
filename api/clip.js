@@ -15,7 +15,7 @@
 
 const { twitchFetch } = require("./_twitch");
 const { proxiedImage } = require("./_img");
-const { ownOrigin } = require("./_origin");
+const { publicOrigin } = require("./_origin");
 
 // Twitch clip slugs are words joined by hyphens, with the odd underscore.
 // Checked before the id reaches the API call or the markup: it arrives in a
@@ -93,7 +93,7 @@ module.exports = async (req, res) => {
   }
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  const origin = ownOrigin(req);
+  const origin = publicOrigin();
   const id = (req.query && req.query.id) || "";
 
   if (typeof id !== "string" || !CLIP_ID.test(id)) {
@@ -133,11 +133,11 @@ module.exports = async (req, res) => {
   ].filter(Boolean).join(" \u00b7 ");
 
   const thumb = proxiedImage(clip.thumbnail_url);
-  // og:image has to be absolute -- a scraper resolves it against nothing. With
-  // no origin to build one from, the tag is dropped rather than emitted
-  // relative, which would render as a broken preview instead of a plain one.
-  const ogImage = origin && thumb ? `${origin}${thumb}` : null;
-  const canonical = origin ? `${origin}/clip/${encodeURIComponent(id)}` : null;
+  // og:image has to be absolute -- a scraper resolves it against nothing. A
+  // thumbnail the proxy will not serve yields no tag at all, rather than one
+  // pointing straight at a third-party host.
+  const ogImage = thumb ? `${origin}${thumb}` : null;
+  const canonical = `${origin}/clip/${encodeURIComponent(id)}`;
 
   const head = [
     '<meta property="og:type" content="video.other" />',
