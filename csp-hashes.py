@@ -45,7 +45,7 @@ DIRECTIVES = [
     ("base-uri", ["'none'"]),
     ("object-src", ["'none'"]),
     ("form-action", ["'none'"]),
-    ("media-src", ["'none'"]),
+    ("media-src", ["'self'"]),
     ("worker-src", ["'none'"]),
 ]
 

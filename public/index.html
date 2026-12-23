@@ -99,6 +99,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/jost-latin.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cinzel-latin.woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="recordings.css" />
   <!-- Runs before the body parses. Marks that scripting is available, so the
        scroll-reveal states only hide content we can actually reveal again, and
        settles the backdrop here rather than in script.js at the end of the
@@ -295,6 +296,17 @@
     <section class="watch-section" id="watch" tabindex="-1">
       <div class="watch-layout" id="watch-layout">
         <div class="stage-column">
+          <div id="recording" tabindex="-1" hidden>
+            <video id="v" playsinline preload="none"></video>
+            <button id="recording-close" aria-label="Close recording">✕</button>
+            <span id="msg" role="status"></span>
+            <div id=controls><div class=top><small>GRANDPACHANG</small><b id=nameplate></b></div>
+            <button id=center></button>
+            <div class=bar><input type=range id=seek value=0 min=0 max=1 step=.01 aria-label="Seek"><div class=row>
+            <button id=play></button><button id=rew></button><button id=fwd></button><button id=mute></button><input id=vol type=range min=0 max=1 step=.01 value=1 aria-label=Volume>
+            <time id=clock>0:00 / 0:00</time><select id=speed aria-label="Playback speed"><option value=.5>0.5×</option><option value=.75>0.75×</option><option value=1 selected>1×</option><option value=1.25>1.25×</option><option value=1.5>1.5×</option><option value=2>2×</option></select>
+            <button id=pip></button><button id=full></button></div></div></div>
+          </div>
           <div id="offline-panel" class="offline-panel">
             <div class="offline-panel__inner">
               <span class="offline-panel__mark">▶</span>
@@ -305,6 +317,7 @@
             <div class="player-slot">
               <div class="player-frame" id="player-frame">
                 <div class="player-controls">
+                  <button type="button" id="source-switch" class="popout-btn popout-btn--wide" hidden></button>
                   <button type="button" id="sidestream-toggle" class="popout-btn popout-btn--wide" title="Open the Twitch stream in a side window">⧉ Twitch stream</button>
                   <button type="button" id="popout-toggle" class="popout-btn" title="Pop out player" aria-label="Pop out player">⤢</button>
                   <button type="button" id="fullscreen-toggle" class="popout-btn" title="Fullscreen" aria-label="Fullscreen">⛶</button>
@@ -333,18 +346,21 @@
         </div>
         <div class="chat-frame" id="chat-frame">
           <iframe
-            id="live-chat"
+            id="live-chat" title="GrandpaChang Twitch chat"
             src=""
             scrolling="no"
           ></iframe>
         </div>
       </div>
-      <p class="chat-help">
+      <div class="watch-tools">
+        <div id="stream-tools"></div>
+        <p class="chat-help">
         <span class="chat-help__inner">
-          Can't log in to chat here?
+          <button type="button" id="reload-chat" hidden>Reload chat</button>
           <a href="https://www.twitch.tv/popout/grandpachang/chat" target="_blank" rel="noopener">Open chat in a new window ↗</a>
         </span>
       </p>
+      </div>
     </section>
 
     <!-- Bottom-left floating stack: items sit in a column so the now-playing
@@ -572,7 +588,7 @@
   </div>
 
   <footer class="site-footer">
-    <p>Not affiliated with Twitch Interactive, Inc. Video played via Twitch's official embedded player.</p>
+    <p>Not affiliated with Twitch Interactive, Inc. Twitch videos use the official Twitch player.</p>
     <p class="site-footer__legal">
       &copy; <span id="footer-year">2026</span> GrandpaChang. All rights reserved.
       <span class="site-footer__sep" aria-hidden="true">·</span>
@@ -613,6 +629,7 @@
     </div>
   </div>
 
+  <script src="recordings.js"></script>
   <script src="script.js"></script>
   <script defer src="/sky.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>

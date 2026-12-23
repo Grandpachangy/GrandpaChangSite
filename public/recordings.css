@@ -1,0 +1,50 @@
+#recording { position:relative; aspect-ratio:16/9; background:black; border-radius:16px; overflow:hidden; container-type:inline-size; scroll-margin-top:100px; color:white }
+#recording video { width:100%; height:100%; cursor:pointer }
+#recording button { display:inline-flex; justify-content:center; align-items:center; border:0; background:none; border-radius:50%; color:inherit; padding:8px; cursor:pointer }
+#recording button:hover { background:#ffffff26 }
+#recording select { color:white; cursor:pointer }
+#recording .row { display:flex; align-items:center }
+#recording [hidden], .player-controls [hidden], .player-dblzone[hidden] { display:none!important }
+#recording #recording-close { position:absolute; top:10px; right:10px; z-index:2; background:#161622cc; width:34px; height:34px }
+#recording #msg:not(:empty) { position:absolute; left:5%; bottom:27%; background:#11111cef; padding:6px 12px; border-radius:8px }
+#recording .top { padding-right:58px!important }
+#recording #clock { flex:1 }
+#recording.quiet .top, #recording.quiet .bar, #recording.quiet #recording-close { opacity:0; pointer-events:none }
+#recording.big, #recording:fullscreen { position:fixed; inset:0; width:100%; height:100%; border-radius:0; z-index:9000 }
+.perf-flat #recording #center { backdrop-filter:none }
+#recording .bar, #recording .top, #recording #center { position:absolute;transition:opacity .25s }
+#recording .top { top:0;left:0;right:0;padding:24px;background:linear-gradient(#000b,transparent);pointer-events:none }
+#recording .top b { font:600 20px Cinzel;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+#recording .top small { color:#d2cbeb;letter-spacing:.16em;font-size:12px }
+#recording .bar { bottom:0;width:100%;padding:55px 22px 15px;display:block;background:linear-gradient(transparent,#020206e8 60%) }
+#recording .row { gap:6px }
+#recording svg { width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
+#recording #center { top:50%;left:50%;transform:translate(-50%,-50%);background:#181821bb;border:1px solid #ffffff77;box-shadow:0 0 36px #d9d0ff45;width:clamp(52px,7vw,84px);aspect-ratio:1;backdrop-filter:blur(10px) }
+#recording #center:hover { background:#514c65dd }
+#recording #center svg { width:44%;height:44% }
+#recording input { accent-color:#dcd5ff;cursor:pointer }
+#recording #seek { display:block;width:100%;margin:0 0 6px;height:20px;appearance:none;background:transparent }
+#recording #seek::-webkit-slider-runnable-track { height:4px;border-radius:4px;background:linear-gradient(to right,#ded6ff var(--p,0%),#ffffff47 0) }
+#recording #seek::-webkit-slider-thumb { appearance:none;background:white;width:12px;height:12px;border-radius:50%;margin-top:-4px;box-shadow:0 0 10px #c8baff }
+#recording #vol { width:74px }
+#recording time { font-size:14px;font-variant-numeric:tabular-nums;margin-left:9px }
+#recording select { background:#181821;border:1px solid #ffffff33;border-radius:12px;padding:4px;font-size:14px }
+
+@container (max-width:600px) {
+  #recording .bar { padding:24px 6px 4px }
+  #recording .top { padding:10px }
+  #recording .top b { font-size:15px }
+  #recording .top small, #recording #vol, #recording #pip { display:none }
+  #recording .row { gap:0 }
+  #recording .row button { padding:5px }
+  #recording time { font-size:12px; margin:0 }
+}
+@container (max-width:440px) {
+  #recording #rew, #recording #fwd { display:none }
+}
+.watch-tools { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap }
+.watch-tools .chat-help { margin-left:auto }
+#stream-tools .player-controls { position:static; margin-top:0.6rem; flex-wrap:wrap }
+#reload-chat { background:none; color:var(--violet-soft); border:none; font:inherit; cursor:pointer; margin-right:8px }
+#reload-chat:hover { text-decoration:underline }
+#live-chat { scroll-margin-top:105px }
